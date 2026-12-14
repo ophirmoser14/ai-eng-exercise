@@ -1,7 +1,28 @@
-# ai-eng-exercise
+# govscan: data governance risk scanner
 
-A thin vertical slice of a software solution, built in a 3-hour timebox with AI coding agents as the primary implementation tool.
+A thin vertical slice, built in a 3-hour timebox with AI coding agents as the primary implementation tool.
 
-The focus is on how the agents were used to frame, design, build, verify and document the work, not only on the finished product.
+## The problem
 
-Work in progress. The problem statement, design notes, how to run it and the verification evidence will be added here as the exercise proceeds.
+Banks label data by sensitivity and control who can read it, but labels and access are usually checked separately. The highest-impact risk sits between them. When a table is built from a Restricted column, such as a customer's tax file number, and is labelled Internal, everyone cleared for Internal can now read Restricted data, and nothing flags it because the label says it is fine.
+
+`govscan` reads a data platform's metadata (catalogue, lineage, grants, access logs), works out each column's effective classification by following lineage, and reports:
+
+- **Classification leakage:** derived data labelled below its sources
+- **Over-privileged access:** people who can read data above their clearance, including exposure caused by leakage
+- **Dormant privileged access:** sensitive-data grants unused within a set window
+
+Every finding carries its evidence. A reviewer accepts or dismisses each one with a reason, and decisions are kept in a tamper-evident audit log. The tool reports; it never changes anything.
+
+## Status
+
+In progress. See [`docs/plan.md`](docs/plan.md) for scope and progress.
+
+## Documentation
+
+- [`docs/constitution.md`](docs/constitution.md): principles every change follows
+- [`docs/plan.md`](docs/plan.md): scope, design, verification approach
+- [`docs/decisions/`](docs/decisions/): architecture decision records
+- [`AGENTS.md`](AGENTS.md): working rules for AI coding agents
+
+How to run it, verification evidence, limitations and how AI agents were used will be added as the build proceeds.
