@@ -12,7 +12,7 @@ Instructions for AI coding agents working in this repository. Read this file fir
 
 - Work only on the current session's scope. Raise anything else as a suggestion; don't build it.
 - Write or update tests alongside code. Run the tests before every commit.
-- Never edit `data/sample/expected_findings.yaml` to make a test pass. If a rule and the answer key disagree, stop and report the disagreement to the human.
+- Never edit `data/sample/expected_findings.yaml` to make a test pass. If a rule and the answer key disagree, stop and report the disagreement to the human; the answer key changes only with their approval and a recorded reason.
 - Don't add a dependency, change an input format or change a rule's definition without a new decision record in `docs/decisions/` (copy the format of an existing one).
 - No real data, no secrets, no network calls in code or tests.
 - Keep docs in step with code in the same commit.
@@ -21,7 +21,8 @@ Instructions for AI coding agents working in this repository. Read this file fir
 
 1. Run lint and tests; both must pass.
 2. Tick the session in `docs/plan.md` and update the README if behaviour changed.
-3. Commit with a message that states what changed and why, in the imperative (e.g. `Add lineage engine with cycle detection`). Push to `main`.
+3. Show the human the proposed changes and commit message, and wait for explicit approval. Never commit or push without it.
+4. Once approved, commit with a message that states what changed and why, in the imperative (e.g. `Add lineage engine with cycle detection`), and push to `main`.
 
 ## Repository map
 
