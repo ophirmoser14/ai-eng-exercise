@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,35 @@ VALID_INPUTS = {
         "p_bob,mart_customer,2026-10-02\n"
     ),
 }
+
+
+class NetworkBlocked(RuntimeError):
+    """Raised when code under test tries to reach the network."""
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Every test runs with network access blocked (constitution principle 14, ADR 0007).
+
+    govscan must work offline, so any attempt to resolve a name or open a connection fails the
+    test instead of quietly succeeding. Local sockets that never leave the machine (Unix sockets
+    and socketpair, which multiprocessing uses) are unaffected.
+    """
+
+    def refuse(*args, **kwargs):
+        raise NetworkBlocked("network access attempted during a test")
+
+    original_connect = socket.socket.connect
+
+    def connect(self, address):
+        if self.family == socket.AF_UNIX:
+            return original_connect(self, address)
+        refuse()
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
 
 
 @pytest.fixture
