@@ -130,7 +130,7 @@ Each session starts by reading `AGENTS.md` and ends with a commit that leaves th
 - [x] **2. Skeleton and data:** package layout, models, loader with validation, synthetic data and answer key, minimal CI (lint and tests)
 - [x] **3. Engine and rules:** lineage engine, R1–R3, answer-key tests
 - [x] **4. Report and triage:** JSON and HTML report, triage CLI, hash-chained audit log
-- [ ] **5. Finish:** stretch items if time allows, CI security scans, threat model, `VERIFICATION.md`, README (how to run, limitations, how AI agents were used)
+- [x] **5. Finish:** stretch items if time allows, CI security scans, threat model, `VERIFICATION.md`, README (how to run, limitations, how AI agents were used)
 
 ## Risks
 

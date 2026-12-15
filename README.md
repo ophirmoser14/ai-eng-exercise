@@ -1,6 +1,15 @@
 # govscan: data governance risk scanner
 
-A thin vertical slice, built in a 3-hour timebox with AI coding agents as the primary implementation tool.
+[![CI](https://github.com/ophirmoser14/ai-eng-exercise/actions/workflows/ci.yml/badge.svg)](https://github.com/ophirmoser14/ai-eng-exercise/actions/workflows/ci.yml)
+
+A thin vertical slice, built for a 3-hour technical exercise with AI coding agents as the primary implementation tool.
+
+**Where to look first**
+
+1. Run `govscan scan data/sample` (setup under [How to run](#how-to-run)) and open `out/report.html`.
+2. [`VERIFICATION.md`](VERIFICATION.md): each requirement with the test that proves it, the answer-key score, and the bugs introduced on purpose to show the tests catch them.
+3. [`docs/threat-model.md`](docs/threat-model.md): how govscan itself could be misused, and the control and evidence for each case.
+4. The commit history: the build in small steps, each reviewed by a human before it was committed.
 
 ## The problem
 
@@ -17,7 +26,7 @@ Every finding carries its evidence. A reviewer accepts or dismisses each one wit
 
 ## Status
 
-In progress. See [`docs/plan.md`](docs/plan.md) for scope and progress.
+Complete as a thin slice: all five sessions in [`docs/plan.md`](docs/plan.md) are done, including both stretch items. [`VERIFICATION.md`](VERIFICATION.md) shows the evidence for each requirement.
 
 ## How to run
 
@@ -60,6 +69,34 @@ Triage decisions are kept in an append-only audit log (JSON Lines). Each entry c
 
 Reports are a map of where data is exposed, so treat them as Confidential: the output folder is gitignored and reports hold names and labels, never data values.
 
+## Limitations
+
+govscan is a demonstration of an approach, not a production tool, and it makes no claim of regulatory compliance.
+
+- **Synthetic data only.** It has been run on the fictional bank in `data/sample/`, nothing real. The answer-key scores in `VERIFICATION.md` show the rules match their specification on data designed alongside them, not how they perform on a real platform.
+- **No live connectors.** It reads exported files. Findings are only as good as the export: a missing grant or wrong lineage gives a wrong answer that looks right. The run manifest records exactly which inputs were scanned.
+- **Simplified access model.** One level of roles, no roles granted to roles, no row-level or attribute-based policies.
+- **Reviewer identity is self-asserted** (a name plus the OS user), and decisions are not signed. There is no authentication and no four-eyes approval.
+- **A stale report survives a failed scan.** Bad input or a broken audit log writes no new report, but an earlier one stays in the output folder; its manifest shows its as-of date and input hashes.
+- **Triage reasons are free text.** They are length-capped and escaped, but could hold a data value if a reviewer typed one.
+- **R4 sees only what was sampled,** and detects only tax file numbers and card numbers. A column whose sampled rows hold no sensitive value passes. Sampling itself is out of scope.
+- **The label suggester is a keyword stub; no model is called.** It sees only names. Its suggestions cannot be marked as reviewed, so the same ones reappear on every run.
+- **Triage needs POSIX file locking** (macOS, Linux). Scanning and verifying work anywhere; triage on Windows is untested.
+- **Reports are protected by file permissions only,** not encrypted.
+
+The threat model lists these as accepted risks alongside the controls for everything else.
+
+## How AI agents were used
+
+Claude (Anthropic) was the coding agent and wrote nearly all of the code, tests and documents, working session by session through the plan. A human directed the work and owned every decision. These controls kept the agent in check:
+
+- **Standing rules.** [`docs/constitution.md`](docs/constitution.md) sets the principles every change must follow; [`AGENTS.md`](AGENTS.md) sets the working rules: offer options with trade-offs, state confidence, speak up when something looks wrong, never weaken a test or edit the answer key to get a pass.
+- **The human decides, the record shows why.** Design choices were put to the human as options with a recommendation; the chosen ones are in [`docs/decisions/`](docs/decisions/) (ADRs 0001–0008) with the alternatives considered.
+- **Truth before code.** The answer key was written before the rules it tests, and changed only with the human's approval; each change is logged with its reason at the top of the key.
+- **Nothing committed without review.** The human saw every change and its commit message before it was committed. The history shows the work in small, working steps.
+- **Evidence, not the agent's word.** Before commits the agent critiqued its own work and broke the code on purpose to show the tests catch it; [`VERIFICATION.md`](VERIFICATION.md) lists those checks, including the bugs that first slipped through. CI reruns everything independently on every push.
+- **The agent as a threat.** The threat model treats an agent weakening its own tests as a misuse case, with these controls as the answer.
+
 ## Documentation
 
 - [`docs/constitution.md`](docs/constitution.md): principles every change follows
@@ -68,5 +105,3 @@ Reports are a map of where data is exposed, so treat them as Confidential: the o
 - [`VERIFICATION.md`](VERIFICATION.md): each requirement with the test that proves it, the answer-key score per rule, and the bugs introduced on purpose to show the tests catch them
 - [`docs/threat-model.md`](docs/threat-model.md): misuse cases, the control for each and the test that proves it, accepted risks
 - [`AGENTS.md`](AGENTS.md): working rules for AI coding agents
-
-How to run it, verification evidence, limitations and how AI agents were used will be added as the build proceeds.
