@@ -1,4 +1,4 @@
-"""Findings reports: a JSON report for machines and (later) an HTML report for people.
+"""Findings reports: a JSON report for machines and an HTML report for people.
 
 Reports are deterministic: the same inputs give byte-identical output. They never include the
 wall-clock time or absolute paths, only the as-of date and file names. A report is a map of where
@@ -13,11 +13,14 @@ import os
 from pathlib import Path
 from typing import Any
 
+from jinja2 import Environment, PackageLoader, StrictUndefined
+
 from govscan import __version__
 from govscan.models import Platform
 from govscan.rules import Finding
 
 JSON_NAME = "findings.json"
+HTML_NAME = "report.html"
 SCHEMA_VERSION = 1
 EMPTY_NOTE = (
     "No rule fired. This means none of R1-R3 found a risk in these inputs, "
@@ -68,6 +71,19 @@ def render_json(report: dict[str, Any]) -> str:
     return json.dumps(report, indent=2, ensure_ascii=False) + "\n"
 
 
+def render_html(report: dict[str, Any]) -> str:
+    """The HTML report. Autoescaping is always on: every value from the inputs is untrusted
+    (principle 10), so names such as a column owner are rendered as text, never as markup."""
+    env = Environment(
+        loader=PackageLoader("govscan", "templates"),
+        autoescape=True,
+        undefined=StrictUndefined,
+        keep_trailing_newline=True,
+    )
+    template = env.get_template("report.html.j2")
+    return template.render(m=report["manifest"], s=report["summary"], findings=report["findings"])
+
+
 def _write_private(path: Path, text: str) -> None:
     """Write a file readable and writable by its owner only, since reports are Confidential."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -79,6 +95,7 @@ def _write_private(path: Path, text: str) -> None:
 
 def write_reports(report: dict[str, Any], out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
-    path = out / JSON_NAME
-    _write_private(path, render_json(report))
-    return [path]
+    paths = [out / JSON_NAME, out / HTML_NAME]
+    _write_private(paths[0], render_json(report))
+    _write_private(paths[1], render_html(report))
+    return paths

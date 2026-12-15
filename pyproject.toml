@@ -9,6 +9,7 @@ description = "Finds data governance risks in data platform metadata"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "jinja2==3.1.6",
     "pyyaml==6.0.3",
 ]
 
@@ -23,6 +24,9 @@ govscan = "govscan.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+govscan = ["templates/*.j2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
