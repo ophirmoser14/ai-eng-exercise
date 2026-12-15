@@ -22,7 +22,7 @@ Banks label data by sensitivity and control who can read it, but labels and acce
 - **Dormant privileged access:** sensitive-data grants unused within a set window
 - **Sensitive content under a lower label:** sampled values that hold tax file numbers or card numbers in a column labelled below RESTRICTED, found by pattern-plus-checksum detectors
 
-Every finding carries its evidence. A reviewer accepts or dismisses each one with a reason, and decisions are kept in a tamper-evident audit log. The tool reports; it never changes anything.
+Every finding carries its evidence. A reviewer accepts or dismisses each one with a reason, and decisions are kept in a hash-chained audit log that detects edited, removed or reordered entries (its limits are under [How to run](#how-to-run)). The tool reports; it never changes anything.
 
 ## Status
 
@@ -92,10 +92,27 @@ Claude (Anthropic) was the coding agent and wrote nearly all of the code, tests 
 
 - **Standing rules.** [`docs/constitution.md`](docs/constitution.md) sets the principles every change must follow; [`AGENTS.md`](AGENTS.md) sets the working rules: offer options with trade-offs, state confidence, speak up when something looks wrong, never weaken a test or edit the answer key to get a pass.
 - **The human decides, the record shows why.** Design choices were put to the human as options with a recommendation; the chosen ones are in [`docs/decisions/`](docs/decisions/) (ADRs 0001–0008) with the alternatives considered.
-- **Truth before code.** The answer key was written before the rules it tests, and changed only with the human's approval; each change is logged with its reason at the top of the key.
+- **Truth before code.** The answer key was written before the rules it tests, and changed only with the human's approval; each change is logged with its reason at the top of the key. The same agent later wrote the rules, so the key is a specification rather than independent proof; when it was written it was cross-checked against a separate brute-force script, which was not kept.
 - **Nothing committed without review.** The human saw every change and its commit message before it was committed. The history shows the work in small, working steps.
 - **Evidence, not the agent's word.** Before commits the agent critiqued its own work and broke the code on purpose to show the tests catch it; [`VERIFICATION.md`](VERIFICATION.md) lists those checks, including the bugs that first slipped through. CI reruns everything independently on every push.
 - **The agent as a threat.** The threat model treats an agent weakening its own tests as a misuse case, with these controls as the answer.
+
+### Where the human overruled the agent
+
+- **The problem.** The agent proposed an experiment readout service; the human chose data governance risk as closer to a bank's audit priorities (ADR 0001).
+- **The gate.** The agent recommended failing the scan whenever findings exist, like a linter; the human chose a gate that passes only once every finding has a current human decision, tied to its evidence and with expiry (ADR 0005).
+- **Testing evidence, not just firing.** The agent recommended leaving lineage paths out of the answer key, and later testing the "caused by leakage" flag with a unit test only. The human had both put in the key, adding the `mart_collections` case after a deliberately sloppy leak flag slipped past it (`d14c287`).
+- **Supply chain.** The agent recommended pinning MarkupSafe; the human chose a hash-locked lock of every package (ADR 0008).
+- **Scope.** The agent recommended cutting both stretch items; the human kept them (R4 and the label suggester).
+- **Printing.** The agent suggested expanding all findings so the report prints in full; the human declined, since printing a Confidential report is itself a risk.
+
+### What the agent got wrong, and how it was caught
+
+- **Overclaiming the evidence.** Early on, the agent said a prompt and decision log would be the main evidence for this exercise. Challenged, it conceded it had overstated this; the log was left out and decisions went into ADRs and commit messages instead.
+- **Self-critique the human required before every commit** found: an `fcntl` import that would have crashed `scan` on Windows; a lock file resolved on Python 3.13 that would have failed CI on 3.12; the agent's own `.gitignore` rule hiding the report template; a fingerprint test whose severity change stepped CRITICAL up to CRITICAL, so it tested nothing; a threat-model row citing the secret scan as evidence that reports are not committed; and the stub suggester labelled "AI-generated".
+- **Commit messages.** The human checked each proposed message against the assignment, which caught an overclaim ("the one control that had no test") among others.
+- **Dependabot.** The agent's first configuration produced paired pull requests that could never pass CI. The human asked for the recommended practice, chose version ranges in `pyproject.toml` with exact versions only in the lock (ADR 0008), and merged the update.
+- **After the build.** A review the human ran on the finished repository found that accepted R3 decisions reopened on any later scan, because the fingerprint included the as-of date. It was fixed with a test (see `VERIFICATION.md`).
 
 ## Documentation
 

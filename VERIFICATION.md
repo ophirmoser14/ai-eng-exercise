@@ -40,7 +40,7 @@ These scores show the rules match their specification on this data. Because the 
 
 ## Tests that were broken on purpose
 
-A test suite that passes proves little unless it fails when the code is wrong. During the build, each deliberate bug below was introduced by hand, the suite was run, and the change was reverted. Every one made at least one test fail; where a bug first slipped through, the test that was added is named.
+A test suite that passes proves little unless it fails when the code is wrong. During the build, each deliberate bug below was introduced by hand, the suite was run, and the change was reverted. Every one made at least one test fail; where a bug first slipped through, the test that was added is named. These were manual checks and are not scripted in the repository, so this table records what was done rather than something you can rerun; a mutation-testing tool would be the way to make it repeatable.
 
 | Area | Deliberate bug | Caught by |
 | --- | --- | --- |
