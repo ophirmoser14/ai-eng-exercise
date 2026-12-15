@@ -1,0 +1,2 @@
+# CI-only tool for the dependency audit job (ADR 0008). Lock: requirements/audit.txt
+pip-audit==2.10.1

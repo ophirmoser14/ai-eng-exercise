@@ -59,4 +59,8 @@ pip install -e ".[dev]"          # install with dev tools
 govscan scan data/sample         # validate and scan the sample data
 pytest                           # run the tests
 ruff check . && ruff format --check .   # lint and format check (CI runs both)
+
+# After changing a dependency in pyproject.toml, regenerate the lock with Python 3.12 (ADR 0008)
+pip-compile --generate-hashes --allow-unsafe --extra dev --strip-extras \
+  --build-deps-for=editable --output-file requirements/ci.txt pyproject.toml
 ```

@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Weekly, so a vulnerability disclosed after the last push is still caught
+    - cron: "17 21 * * 0"
 
 permissions:
   contents: read
@@ -11,15 +14,65 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      # Actions are pinned to exact commits; a version tag can be moved to different code
+      # Actions are pinned to exact commits; a version tag can be moved to different code.
+      # No job pushes, so none keeps the token in .git/config for later steps to read.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install
-        run: pip install -e ".[dev]"
+      - name: Install from the hash-locked requirements (ADR 0008)
+        # --require-hashes refuses any package whose bytes differ from the lock, so a
+        # republished or tampered release cannot be installed under a pinned version
+        # The package is then built with the locked setuptools and no index, so nothing is
+        # downloaded unchecked; pip check fails if pyproject.toml and the lock disagree
+        run: |
+          pip install --require-hashes -r requirements/ci.txt
+          pip install --no-deps --no-build-isolation --no-index -e .
+          pip check
       - name: Lint
         run: ruff check . && ruff format --check .
       - name: Test
         run: pytest
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit from its own hash-locked requirements
+        run: pip install --require-hashes -r requirements/audit.txt
+      - name: Audit every locked package, including transitive ones
+        # Fails on any known vulnerability. Needs the network, so it runs in CI only;
+        # installing, scanning and testing govscan stay offline (principle 14)
+        run: pip-audit --strict --require-hashes --disable-pip -r requirements/ci.txt
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # SHA-256 of gitleaks_8.30.1_linux_x64.tar.gz, checked before it runs
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history, not just the latest commit
+          persist-credentials: false
+      - name: Download gitleaks and verify its checksum
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar xzf gitleaks.tar.gz gitleaks
+      - name: Scan every commit for secrets
+        # --redact keeps any secret found out of the CI log
+        run: ./gitleaks git . --redact --exit-code 1

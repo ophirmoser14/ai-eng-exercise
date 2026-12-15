@@ -32,6 +32,13 @@ pytest
 
 `data/sample/` holds a fictional retail bank: 17 datasets, 22 people and 5 roles, with planted governance issues. `data/sample/expected_findings.yaml` is the answer key the rules are tested against: every finding the scan should produce, and the look-alike cases that must not fire. `govscan scan` validates the inputs, runs rules R1–R4 and prints a table of findings: a stable ID, the rule, the severity, the triage status and the subject. It also writes two reports to `out/` (change with `--out`): `findings.json` for tools and `report.html` for people, a single offline page that loads and runs nothing. Both give every finding's evidence and suggested remediation, plus a run manifest: tool version, settings, as-of date and a SHA-256 hash of each input file. The same inputs always give byte-identical reports. On the sample data it produces exactly the 18 findings in the answer key.
 
+For the exact package set CI uses, with every file checked against its SHA-256 hash, install from the lock instead (Python 3.12 on Linux):
+
+```bash
+pip install --require-hashes -r requirements/ci.txt
+pip install --no-deps --no-build-isolation --no-index -e . && pip check
+```
+
 R4 reads an optional `samples.csv` of a few sampled values per column (the sample data's values are synthetic: generated checksum-valid TFNs and published test card numbers). Values never leave the process: R4 findings give counts such as `tfn: 4 of 6 distinct sampled values`, not values, masked or otherwise. Without `samples.csv` the scan says R4 did not run rather than reporting zero, and columns with too few distinct values to judge are listed. See [ADR 0006](docs/decisions/0006-r4-sensitive-content-detectors.md).
 
 To review findings, record a decision on each, then scan again with the log:

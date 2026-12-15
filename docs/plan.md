@@ -84,7 +84,7 @@ data/sample/     synthetic bank platform plus answer key
 tests/
 ```
 
-**Stack:** Python 3.12, standard library first. Planned dependencies: `pyyaml` (config and answer key), `jinja2` (HTML report), `pytest` and `ruff` (dev only). The CLI uses `argparse`. CI on GitHub Actions runs lint and tests from session 2; security scans are added in session 5. ADR 0002 records the reasoning.
+**Stack:** Python 3.12, standard library first. Planned dependencies: `pyyaml` (config and answer key), `jinja2` (HTML report), `pytest` and `ruff` (dev only). The CLI uses `argparse`. CI on GitHub Actions runs lint and tests from session 2, and from session 5 installs from a hash-locked file and runs a dependency audit and secret scan (ADR 0008). ADR 0002 records the reasoning.
 
 ## Security controls
 
@@ -99,8 +99,8 @@ These implement the data and security principles in the constitution.
 | Run manifest: tool version, config, SHA-256 of each input, as-of date | `report.py` |
 | Hash-chained audit log, reviewer identity on every entry, `audit verify` command | `audit.py`, `cli.py` |
 | Generated reports and audit logs excluded by `.gitignore` | repo root |
-| Pinned dependency versions | `pyproject.toml` |
-| Secret scanning and `pip-audit` dependency check | CI (session 5) |
+| Pinned dependency versions; CI installs every package, transitive ones included, from a hash-locked file | `pyproject.toml`, `requirements/ci.txt` (ADR 0008) |
+| Secret scanning of the whole history (gitleaks, pinned by checksum) and `pip-audit` dependency check; Dependabot update proposals | CI, `.github/dependabot.yml` (ADR 0008) |
 | One-page threat model: assets, misuse cases, controls | `docs/threat-model.md` (session 5) |
 
 ## Verification

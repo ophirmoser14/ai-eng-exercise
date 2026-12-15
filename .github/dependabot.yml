@@ -1,0 +1,16 @@
+# Weekly update proposals for pinned versions (ADR 0008). Each arrives as a pull request that
+# runs CI, including the dependency audit, and is merged only after human review.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /requirements
+    schedule:
+      interval: weekly
