@@ -28,8 +28,11 @@
 #   it could not tell a correct caused_by_leakage flag from one set on any leak. The two R2 cases
 #   share a dataset and differ only in that flag. Additions only; no existing entry changed.
 # - 2026-12-15: added R4 (ADR 0006) with samples.csv, raw_payments.card_ref and
-#   raw_support_tickets: two R4 findings and five clean R4 cases, counting distinct values. The key had no sampled values,
-#   so it could not measure a content-based rule. Additions only; no existing entry changed.
+#   raw_support_tickets: two R4 findings and five clean R4 cases, counting distinct values.
+#   The key had no sampled values, so it could not measure a content-based rule. Additions
+#   only; no existing entry changed.
+# - 2026-12-15: added raw_support_tickets.caller_email and the label_suggestions section
+#   (ADR 0007), so a label suggester can be scored. Additions only; no existing entry changed.
 
 as_of: 2026-12-01
 
@@ -277,3 +280,31 @@ known_clean:
   - rule: R4
     subject: {column: raw_support_tickets.ticket_id}
     why: Ticket references with too few digits to be a TFN or card number.
+
+# Label suggestions (ADR 0007). Not findings: a suggester is scored against these, not gated.
+# should_suggest lists columns whose true label is above their effective level; any suggestion
+# for another column is a false positive. must_not_suggest names look-alikes, for readability.
+label_suggestions:
+  should_suggest:
+    - column: raw_payments.card_ref
+      label: RESTRICTED
+      why: Holds card numbers; the name says so. R4 confirms it from values.
+    - column: raw_support_tickets.caller_email
+      label: CONFIDENTIAL
+      why: >-
+        Customer email addresses labelled INTERNAL. No detector covers emails and there are no
+        samples, so only the name shows it.
+    - column: raw_support_tickets.notes
+      label: RESTRICTED
+      why: >-
+        Holds TFNs, but nothing in the name says so. A names-only suggester is expected to miss
+        it; R4 catches it from values.
+  must_not_suggest:
+    - column: ref_branches.branch_name
+      why: Contains "name" but is a branch name, not a person's.
+    - column: raw_customer.full_name
+      why: A person's name, already labelled CONFIDENTIAL.
+    - column: clean_customer.tfn
+      why: A TFN column already labelled RESTRICTED.
+    - column: mart_marketing_audience.customer_key
+      why: Holds TFNs, but lineage already makes it effectively RESTRICTED.

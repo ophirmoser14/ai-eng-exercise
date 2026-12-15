@@ -17,7 +17,7 @@ Data platforms label data by sensitivity and control who can read it, but the tw
 **Stretch, in order**
 
 1. R4 Sensitive content under a lower label: deterministic detectors on sampled values (patterns plus checksums: Luhn and the TFN check digit), ADR 0006. Built.
-2. Optional AI label suggester behind an interface, off by default, offline stub, confirmed by a detector or a human (ADR 0003)
+2. Optional AI label suggester behind an interface, off by default, offline stub, confirmed by a detector or a human (ADR 0003, ADR 0007). Built: names and labels only, output validated, suggestions shown apart from findings and never gated, scored against the answer key.
 
 **Out of scope:** live connectors to real platforms, a web UI, authentication, automatic remediation, row-level or attribute-based access policies, nested roles (roles granted to roles).
 
@@ -75,6 +75,7 @@ src/govscan/
   lineage.py     graph, cycle check, effective classification
   detectors.py   pattern-plus-checksum detectors for sampled values (R4)
   rules/         one module per rule, a shared Finding type
+  suggester.py   label suggester interface, keyword stub, validation of its output
   report.py      JSON and HTML output
   triage.py      decisions, evidence fingerprints, statuses, the gate
   audit.py       append-only hash-chained log, verification
@@ -92,6 +93,7 @@ These implement the data and security principles in the constitution.
 | Control | Where |
 | --- | --- |
 | `yaml.safe_load` only; CSVs parsed as data, never evaluated | `loader.py` |
+| Label suggester output validated against allowed columns, labels and reason length; never sees values; never gated (ADR 0007) | `suggester.py` |
 | Jinja autoescape always on in the HTML report | `report.py` |
 | No data values in evidence: R4 reports counts, never a sampled value, not even masked (ADR 0006); sampled values are left out of the platform's printed form | rules, `detectors.py`, `models.py` |
 | Run manifest: tool version, config, SHA-256 of each input, as-of date | `report.py` |

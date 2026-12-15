@@ -51,3 +51,4 @@ mart_collections,account_ref,CONFIDENTIAL,collections
 mart_collections,balance,CONFIDENTIAL,collections
 raw_support_tickets,ticket_id,INTERNAL,customer-service
 raw_support_tickets,notes,INTERNAL,customer-service
+raw_support_tickets,caller_email,INTERNAL,customer-service

@@ -19,6 +19,7 @@ from govscan import __version__
 from govscan.audit import AuditLog
 from govscan.models import Platform
 from govscan.rules import RULE_NAMES, Finding, r4_coverage
+from govscan.suggester import SuggestionResult
 from govscan.triage import FailOn, FindingStatus, Status, fingerprint, gate_passes
 
 JSON_NAME = "findings.json"
@@ -49,7 +50,9 @@ DECISION_FIELDS = (
 )
 
 
-def manifest(platform: Platform, log: AuditLog | None = None) -> dict[str, Any]:
+def manifest(
+    platform: Platform, log: AuditLog | None = None, suggester: str | None = None
+) -> dict[str, Any]:
     """Provenance for a run (principle 11): what was scanned, with which settings and tool."""
     return {
         "tool": "govscan",
@@ -57,6 +60,8 @@ def manifest(platform: Platform, log: AuditLog | None = None) -> dict[str, Any]:
         "schema_version": SCHEMA_VERSION,
         "as_of": platform.config.as_of.isoformat(),
         "config": {"dormancy_days": platform.config.dormancy_days},
+        # Which label suggester ran, if any (ADR 0007); None means suggestions were off
+        "label_suggester": suggester,
         # Hashes of the bytes the loader actually parsed, not a second read of the files
         "inputs": dict(platform.input_sha256),
         # The log's state when its decisions were applied: save the head to check it later
@@ -91,6 +96,7 @@ def build_report(
     resolved: list[dict[str, Any]],
     log: AuditLog | None,
     fail_on: FailOn,
+    suggestions: SuggestionResult | None = None,
 ) -> dict[str, Any]:
     coverage = r4_coverage(platform)
     # A rule that did not run has no count (null), so it cannot read as "checked, nothing found"
@@ -101,7 +107,7 @@ def build_report(
         counts["R4"] = None
     by_status = {s.value: sum(st.status is s for st in found.values()) for s in Status}
     return {
-        "manifest": manifest(platform, log),
+        "manifest": manifest(platform, log, suggestions.suggester if suggestions else None),
         "summary": {
             "total": len(findings),
             "by_rule": counts,
@@ -122,6 +128,8 @@ def build_report(
             {"id": e["finding_id"], "subject_text": e["subject"], "decision": _decision(e)}
             for e in resolved
         ],
+        # Not findings (ADR 0007): kept apart so they never affect the gate or triage
+        "suggestions": suggestions.as_dict() if suggestions else None,
     }
 
 
@@ -144,6 +152,7 @@ def render_html(report: dict[str, Any]) -> str:
         s=report["summary"],
         findings=report["findings"],
         resolved=report["resolved"],
+        suggestions=report["suggestions"],
         rule_names=RULE_NAMES,
     )
 

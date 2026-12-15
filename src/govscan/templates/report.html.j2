@@ -98,6 +98,24 @@ Gate (fail on {{ s.gate.fail_on }}): {% if s.gate.passed %}<span class="gate-pas
 {% endfor %}
 {% endif %}
 
+{% if suggestions is not none %}
+<h2>Unconfirmed label suggestions</h2>
+<p class="banner"><strong>{% if suggestions.suggester == "stub" %}From suggester "stub", an offline keyword stand-in for a model: no model was called.{% else %}AI-generated, from suggester "{{ suggestions.suggester }}".{% endif %}</strong> These are not findings: they are not triaged and do not affect the gate. Check each one before acting. A suggestion is confirmed only when a finding from a deterministic detector agrees.</p>
+{% if suggestions.dropped_invalid %}<p>{{ suggestions.dropped_invalid }} suggestion{{ "" if suggestions.dropped_invalid == 1 else "s" }} failed validation and {{ "was" if suggestions.dropped_invalid == 1 else "were" }} dropped.</p>{% endif %}
+{% if suggestions["items"] %}
+<table>
+  <thead><tr><th>Column</th><th>Current</th><th>Suggested</th><th>Suggester's reason</th><th>Confirmed by</th></tr></thead>
+  <tbody>
+  {% for g in suggestions["items"] %}
+    <tr><td class="mono">{{ g.column }}</td><td>{{ g.current }}</td><td>{{ g.suggested }}</td><td>{{ g.reason }}</td><td>{% if g.confirmed_by %}<a class="mono" href="#{{ g.confirmed_by }}">{{ g.confirmed_by }}</a>{% else %}unconfirmed{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No suggestions.</p>
+{% endif %}
+{% endif %}
+
 {% if resolved %}
 <h2>Decisions on findings that no longer fire</h2>
 <p>The scan no longer produces these findings. Check that the fix is what the decision expected.</p>
@@ -114,6 +132,7 @@ Gate (fail on {{ s.gate.fail_on }}): {% if s.gate.passed %}<span class="gate-pas
   <dt>Tool</dt><dd>{{ m.tool }} {{ m.tool_version }} (report schema {{ m.schema_version }})</dd>
   <dt>As of</dt><dd>{{ m.as_of }}</dd>
   <dt>Settings</dt><dd>{% for k, v in m.config.items() %}{{ k }} = {{ v }}{{ ", " if not loop.last }}{% endfor %}</dd>
+  <dt>Label suggester</dt><dd>{{ m.label_suggester or "off" }}</dd>
   <dt>Audit log</dt><dd>{% if m.audit_log %}{{ m.audit_log.entries }} entries, head hash <span class="mono">{{ m.audit_log.head }}</span>{% else %}none applied{% endif %}</dd>
 </dl>
 <table>

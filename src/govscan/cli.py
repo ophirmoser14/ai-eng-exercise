@@ -13,11 +13,12 @@ from pathlib import Path
 
 from govscan import __version__
 from govscan.audit import AuditError, AuditLog, append, require_entry, verify
-from govscan.lineage import build_lineage
+from govscan.lineage import Lineage, build_lineage
 from govscan.loader import InputError, load
 from govscan.models import Platform
 from govscan.report import R4_NOT_RUN, build_report, write_reports
 from govscan.rules import Finding, run_rules
+from govscan.suggester import SUGGESTERS, run_suggester
 from govscan.triage import (
     DEFAULT_REVIEW_DAYS,
     Decision,
@@ -51,14 +52,15 @@ def _table(findings: list[Finding], found: dict[str, FindingStatus]) -> str:
     )
 
 
-def _load_and_scan(inputs: str) -> tuple[Platform, list[Finding]]:
+def _load_and_scan(inputs: str) -> tuple[Platform, Lineage, list[Finding]]:
     platform = load(inputs)
-    return platform, run_rules(platform, build_lineage(platform))
+    lineage = build_lineage(platform)
+    return platform, lineage, run_rules(platform, lineage)
 
 
 def _scan(args: argparse.Namespace) -> int:
     try:
-        platform, findings = _load_and_scan(args.inputs)
+        platform, lineage, findings = _load_and_scan(args.inputs)
     except InputError as exc:
         _error(str(exc))
         return INPUT_ERROR
@@ -93,7 +95,11 @@ def _scan(args: argparse.Namespace) -> int:
     if log is None:
         found, resolved = statuses(findings, None, platform.config.as_of)
 
-    report = build_report(platform, findings, found, resolved, log, args.fail_on)
+    suggestions = None
+    if args.suggest_labels:
+        suggester = SUGGESTERS[args.suggest_labels]()
+        suggestions = run_suggester(suggester, platform, lineage, findings)
+    report = build_report(platform, findings, found, resolved, log, args.fail_on, suggestions)
     written = write_reports(report, Path(args.out))
     summary = report["summary"]
     coverage = summary["r4_coverage"]
@@ -120,6 +126,14 @@ def _scan(args: argparse.Namespace) -> int:
         )
     if resolved:
         print(f"\n{len(resolved)} decision(s) cover findings that no longer fire; see the report.")
+    if suggestions:
+        confirmed = sum(s.confirmed_by is not None for s in suggestions.suggestions)
+        print(
+            f"\nLabel suggester '{suggestions.suggester}' (AI stand-in; no model called): "
+            f"{len(suggestions.suggestions)} suggestion(s), {confirmed} confirmed by a finding"
+            + (f", {suggestions.dropped} invalid dropped" if suggestions.dropped else "")
+            + ". Suggestions are not findings: they are not triaged or gated. See the report."
+        )
     print(
         "\nReport written to "
         + ", ".join(str(p) for p in written)
@@ -135,7 +149,7 @@ def _scan(args: argparse.Namespace) -> int:
 
 def _triage(args: argparse.Namespace) -> int:
     try:
-        platform, findings = _load_and_scan(args.inputs)
+        platform, _, findings = _load_and_scan(args.inputs)
     except InputError as exc:
         _error(str(exc))
         return INPUT_ERROR
@@ -224,6 +238,12 @@ def main(argv: list[str] | None = None) -> int:
         default=FailOn.UNTRIAGED,
         help="exit 1 when: 'untriaged' (default) any finding lacks a current decision; "
         "'any' any finding exists; 'none' never",
+    )
+    scan.add_argument(
+        "--suggest-labels",
+        choices=sorted(SUGGESTERS),
+        help="also list unconfirmed label suggestions from this suggester (off by default; "
+        "'stub' is an offline keyword stand-in for a model)",
     )
     scan.set_defaults(handler=_scan)
 

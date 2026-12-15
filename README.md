@@ -47,6 +47,10 @@ Accept means a real risk, acknowledged until a review-by date (default 90 days a
 
 Triage decisions are kept in an append-only audit log (JSON Lines). Each entry carries the hash of the one before it, so `govscan audit verify <log>` detects any entry that was changed, removed, inserted or reordered, and prints the head hash. A chain alone cannot show entries cut off the end, or a log rewritten from scratch. For that, keep a copy of the head hash somewhere else (a CI job, a second reviewer) and later run `govscan audit verify <log> --contains <hash>`, which fails unless that entry is still in the log. Signing entries would close the gap without a saved hash, but needs a secret key, which this offline tool does not hold.
 
+### Optional label suggester
+
+`govscan scan data/sample --suggest-labels stub` adds a section of unconfirmed label suggestions to the report: columns whose name suggests a higher label than they have, such as `caller_email` labelled INTERNAL. The suggester sits behind an interface a language model could implement, but **the shipped `stub` is a keyword matcher and no model is called**. It sees column names and labels only, never values. Its output is treated as untrusted: anything naming an unknown column or label, or with a malformed reason, is dropped and counted. Suggestions are not findings: they are not triaged and never affect the gate, and one counts as confirmed only when an R4 finding agrees. A test scores the suggester against the answer key, which is how a real model would be measured. See [ADR 0007](docs/decisions/0007-label-suggester-interface-and-stub.md).
+
 Reports are a map of where data is exposed, so treat them as Confidential: the output folder is gitignored and reports hold names and labels, never data values.
 
 ## Documentation
