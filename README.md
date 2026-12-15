@@ -65,6 +65,7 @@ Reports are a map of where data is exposed, so treat them as Confidential: the o
 - [`docs/constitution.md`](docs/constitution.md): principles every change follows
 - [`docs/plan.md`](docs/plan.md): scope, design, verification approach
 - [`docs/decisions/`](docs/decisions/): architecture decision records
+- [`docs/threat-model.md`](docs/threat-model.md): misuse cases, the control for each and the test that proves it, accepted risks
 - [`AGENTS.md`](AGENTS.md): working rules for AI coding agents
 
 How to run it, verification evidence, limitations and how AI agents were used will be added as the build proceeds.

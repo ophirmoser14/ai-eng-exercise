@@ -101,7 +101,7 @@ These implement the data and security principles in the constitution.
 | Generated reports and audit logs excluded by `.gitignore` | repo root |
 | Dependency versions pinned in a hash-locked file that CI installs from, transitive packages and the build tool included; compatible ranges in `pyproject.toml` | `requirements/ci.txt`, `pyproject.toml` (ADR 0008) |
 | Secret scanning of the whole history (gitleaks, pinned by checksum) and `pip-audit` dependency check; Dependabot update proposals | CI, `.github/dependabot.yml` (ADR 0008) |
-| One-page threat model: assets, misuse cases, controls | `docs/threat-model.md` (session 5) |
+| Threat model: assets, misuse cases, controls and the evidence for each, accepted risks | `docs/threat-model.md` |
 
 ## Verification
 
