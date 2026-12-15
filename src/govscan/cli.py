@@ -7,12 +7,16 @@ import sys
 from pathlib import Path
 
 from govscan import __version__
+from govscan.audit import AuditError, require_entry, verify
 from govscan.lineage import build_lineage
 from govscan.loader import InputError, load
 from govscan.report import EMPTY_NOTE, build_report, write_reports
 from govscan.rules import Finding, run_rules
 
 DEFAULT_OUT = "out"
+
+# Exit codes
+OK, INPUT_ERROR, AUDIT_ERROR = 0, 2, 3
 
 
 def _table(findings: list[Finding]) -> str:
@@ -33,7 +37,7 @@ def _scan(args: argparse.Namespace) -> int:
         lineage = build_lineage(platform)
     except InputError as exc:
         print(f"govscan: {exc}", file=sys.stderr)
-        return 2
+        return INPUT_ERROR
     print(
         f"Inputs valid: {len(platform.datasets)} datasets, {len(platform.columns)} columns, "
         f"{len(platform.lineage)} lineage edges, {len(platform.principals)} principals, "
@@ -57,7 +61,32 @@ def _scan(args: argparse.Namespace) -> int:
         + ", ".join(str(p) for p in written)
         + ". Reports are Confidential: do not commit or share them."
     )
-    return 0
+    return OK
+
+
+def _sha256(text: str) -> str:
+    if len(text) != 64 or any(c not in "0123456789abcdef" for c in text):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a SHA-256 hash (64 lowercase hex)")
+    return text
+
+
+def _audit_verify(args: argparse.Namespace) -> int:
+    try:
+        log = verify(Path(args.log))
+        for expected in args.contains:
+            require_entry(log, expected)
+    except AuditError as exc:
+        print(f"govscan: audit log failed verification: {exc}", file=sys.stderr)
+        return AUDIT_ERROR
+    print(f"Audit log intact: {len(log.entries)} entries, head hash {log.head}.")
+    if args.contains:
+        print("It still contains every entry given with --contains.")
+    else:
+        print(
+            "Keep this head hash somewhere else and check it later with --contains, to detect "
+            "entries removed from the end or a rewritten log."
+        )
+    return OK
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -72,6 +101,19 @@ def main(argv: list[str] | None = None) -> int:
         help=f"directory for the reports (default: {DEFAULT_OUT}/, which git ignores)",
     )
     scan.set_defaults(handler=_scan)
+    audit = commands.add_parser("audit", help="work with the triage audit log")
+    audit_commands = audit.add_subparsers(dest="audit_command", required=True)
+    audit_verify = audit_commands.add_parser("verify", help="check the log's hash chain")
+    audit_verify.add_argument("log", help="path to the audit log (JSON Lines)")
+    audit_verify.add_argument(
+        "--contains",
+        action="append",
+        default=[],
+        type=_sha256,
+        metavar="HASH",
+        help="fail unless the log still has an entry with this hash (a head hash saved earlier)",
+    )
+    audit_verify.set_defaults(handler=_audit_verify)
     args = parser.parse_args(argv)
     return args.handler(args)
 
