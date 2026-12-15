@@ -99,7 +99,7 @@ These implement the data and security principles in the constitution.
 | Run manifest: tool version, config, SHA-256 of each input, as-of date | `report.py` |
 | Hash-chained audit log, reviewer identity on every entry, `audit verify` command | `audit.py`, `cli.py` |
 | Generated reports and audit logs excluded by `.gitignore` | repo root |
-| Pinned dependency versions; CI installs every package, transitive ones included, from a hash-locked file | `pyproject.toml`, `requirements/ci.txt` (ADR 0008) |
+| Dependency versions pinned in a hash-locked file that CI installs from, transitive packages and the build tool included; compatible ranges in `pyproject.toml` | `requirements/ci.txt`, `pyproject.toml` (ADR 0008) |
 | Secret scanning of the whole history (gitleaks, pinned by checksum) and `pip-audit` dependency check; Dependabot update proposals | CI, `.github/dependabot.yml` (ADR 0008) |
 | One-page threat model: assets, misuse cases, controls | `docs/threat-model.md` (session 5) |
 

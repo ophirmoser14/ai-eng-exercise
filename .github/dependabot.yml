@@ -6,10 +6,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-  - package-ecosystem: pip
-    directory: /
-    schedule:
-      interval: weekly
+  # Only the lock: pyproject.toml holds ranges, so one pull request per update changes the
+  # exact, hashed versions CI installs, and pip check confirms they fit the ranges
   - package-ecosystem: pip
     directory: /requirements
     schedule:
