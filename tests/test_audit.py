@@ -9,11 +9,28 @@ from govscan.audit import GENESIS, AuditError, append, verify
 from govscan.cli import main
 
 
+def decision(finding_id: str, decision: str = "dismiss", reason: str = "a reason") -> dict:
+    """A well-formed triage record, so the CLI's entry checks pass."""
+    return {
+        "type": "triage",
+        "finding_id": finding_id,
+        "subject": "s",
+        "fingerprint": "f" * 64,
+        "decision": decision,
+        "reason": reason,
+        "reviewer": "r",
+        "os_user": "u",
+        "recorded_at": "2026-12-01T00:00:00+00:00",
+        "scan_as_of": "2026-12-01",
+        "review_by": "2027-03-01",
+    }
+
+
 @pytest.fixture
 def log(tmp_path: Path) -> Path:
     path = tmp_path / "audit.jsonl"
     for n in range(1, 4):
-        append(path, {"finding_id": f"R1-0000000{n}", "decision": "dismiss", "reason": f"r{n}"})
+        append(path, decision(f"R1-0000000{n}", reason=f"r{n}"))
     return path
 
 
@@ -183,7 +200,7 @@ def test_verify_waits_for_an_append_in_progress(log):
 
 def test_contains_passes_as_the_log_grows_and_fails_after_truncation(log, capsys):
     saved = verify(log).head
-    append(log, {"finding_id": "R1-00000004", "decision": "dismiss", "reason": "r4"})
+    append(log, decision("R1-00000004"))
     assert main(["audit", "verify", str(log), "--contains", saved]) == 0
     _write(log, _lines(log)[:2])
     assert main(["audit", "verify", str(log), "--contains", saved]) == 3
@@ -194,7 +211,7 @@ def test_contains_fails_when_the_log_is_rewritten_from_scratch(log):
     saved = verify(log).head
     log.unlink()
     for n in range(1, 4):
-        append(log, {"finding_id": f"R1-0000000{n}", "decision": "accept", "reason": "forged"})
+        append(log, decision(f"R1-0000000{n}", "accept", "forged"))
     assert main(["audit", "verify", str(log), "--contains", saved]) == 3
 
 

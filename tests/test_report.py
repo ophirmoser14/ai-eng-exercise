@@ -15,7 +15,7 @@ SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample"
 
 
 def _scan_json(inputs: Path, out: Path) -> dict:
-    assert main(["scan", str(inputs), "--out", str(out)]) == 0
+    assert main(["scan", str(inputs), "--out", str(out), "--fail-on", "none"]) == 0
     return json.loads((out / "findings.json").read_text(encoding="utf-8"))
 
 
@@ -82,6 +82,7 @@ def test_reports_are_byte_identical_across_processes_and_hash_seeds(tmp_path):
         out = tmp_path / seed
         env = {**os.environ, "PYTHONHASHSEED": seed}
         command = [sys.executable, "-m", "govscan.cli", "scan", str(SAMPLE), "--out", str(out)]
+        command += ["--fail-on", "none"]
         # Fixed command (this interpreter, our own CLI, temp paths): no external input.
         subprocess.run(command, env=env, capture_output=True, check=True)  # noqa: S603
         outputs.append(((out / "findings.json").read_bytes(), (out / "report.html").read_bytes()))

@@ -12,7 +12,7 @@ Data platforms label data by sensitivity and control who can read it, but the tw
 - R2 Over-privileged access (against effective classification)
 - R3 Dormant privileged access
 - Findings report (JSON and HTML)
-- Triage with reasons, recorded in a hash-chained audit log
+- Triage with reasons, recorded in a hash-chained audit log; a scan gate that passes only when every finding has a current decision (ADR 0005)
 
 **Stretch, in order**
 
@@ -54,6 +54,10 @@ R1's lineage path runs from the origin to the flagged column. The origin is the 
 
 R1 gives one finding per column; R2 and R3 give one finding per principal and dataset, listing every access path. A principal's access is the union of direct grants and grants to the roles they hold; evidence always shows which path gave the access. Each finding has a stable ID derived from its rule and subject, so that triage decisions survive re-runs.
 
+## Triage and the gate
+
+A reviewer accepts (a real risk, acknowledged until a review-by date) or dismisses (not a risk) a finding with `govscan triage`, giving a reason and their name. `govscan triage` re-runs the scan and refuses an ID that is not in it. The decision is appended to the audit log with a fingerprint of the finding's severity and evidence, and a review-by date (default 90 days after the as-of date, at most a year). When `govscan scan --audit-log` applies the log, a finding with no decision is `untriaged`; one whose evidence has changed since the decision is `needs review`; one whose review-by date is before the as-of date is `expired`. The scan exits 1 if any finding is in one of those three states (`--fail-on untriaged`, the default), so a pipeline passes only once every current finding has a current human decision. A log that fails verification stops the scan with exit 3. ADR 0005 records the reasoning.
+
 ## Architecture
 
 ```
@@ -69,6 +73,7 @@ src/govscan/
   lineage.py     graph, cycle check, effective classification
   rules/         one module per rule, a shared Finding type
   report.py      JSON and HTML output
+  triage.py      decisions, evidence fingerprints, statuses, the gate
   audit.py       append-only hash-chained log, verification
   cli.py         `govscan scan`, `govscan triage`, `govscan audit verify`
 data/sample/     synthetic bank platform plus answer key
@@ -98,7 +103,8 @@ These implement the data and security principles in the constitution.
 - Unit tests for each module, including failure cases (bad labels, dangling references, cycles).
 - An answer-key test: every planted issue is found with the expected rule and severity, and no finding fires on a known-clean case. Results are reported as recall and false positives per rule.
 - Determinism test: two runs produce byte-identical JSON.
-- Audit test: tampering with any log entry is detected by `govscan audit verify`.
+- Audit test: tampering with any log entry is detected by `govscan audit verify`; a head hash saved earlier detects truncation or rewriting.
+- Triage tests: changed evidence reopens a decision, decisions lapse after their review-by date, the gate's exit codes, a broken or malformed log stops the scan.
 - `VERIFICATION.md` maps each core requirement to the test or output that evidences it.
 
 ## Synthetic data design
@@ -118,7 +124,7 @@ Each session starts by reading `AGENTS.md` and ends with a commit that leaves th
 - [x] **1. Foundations:** constitution, agent guide, plan, decisions
 - [x] **2. Skeleton and data:** package layout, models, loader with validation, synthetic data and answer key, minimal CI (lint and tests)
 - [x] **3. Engine and rules:** lineage engine, R1–R3, answer-key tests
-- [ ] **4. Report and triage:** JSON and HTML report, triage CLI, hash-chained audit log
+- [x] **4. Report and triage:** JSON and HTML report, triage CLI, hash-chained audit log
 - [ ] **5. Finish:** stretch items if time allows, CI security scans, threat model, `VERIFICATION.md`, README (how to run, limitations, how AI agents were used)
 
 ## Risks

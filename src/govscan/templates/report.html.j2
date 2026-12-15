@@ -27,23 +27,42 @@
   dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: .6rem 0; }
   dt { color: #555; }
   dd { margin: 0; }
+  .st { font-size: .85em; padding: .05rem .45rem; border-radius: 4px; border: 1px solid #999; }
+  .st-open { border-color: #c62828; color: #c62828; font-weight: 600; }
+  .gate-passed { color: #1b5e20; font-weight: 600; }
+  .gate-failed { color: #c62828; font-weight: 600; }
 </style>
 </head>
 <body>
+{%- macro status_badge(status) -%}
+<span class="st{{ ' st-open' if status in ('untriaged', 'needs review', 'expired') }}">{{ status }}</span>
+{%- endmacro -%}
+{%- macro decision_block(d, status) -%}
+{%- if d %}
+  <p><strong>Decision (audit log entry {{ d.seq }}):</strong> {{ d.decision }} by {{ d.reviewer }} (OS user {{ d.os_user }}) at {{ d.recorded_at }}, on the scan as of {{ d.scan_as_of }}; review by {{ d.review_by }}.
+  {%- if status == "needs review" %} The evidence has changed since this decision, so it no longer applies.
+  {%- elif status == "expired" %} The review-by date has passed, so it no longer applies.{% endif %}</p>
+  <p><strong>Reason:</strong> {{ d.reason }}</p>
+{%- else %}
+  <p><strong>Decision:</strong> none yet.</p>
+{%- endif %}
+{%- endmacro %}
 <h1>govscan findings report</h1>
 <p class="muted">As of {{ m.as_of }} · govscan {{ m.tool_version }}</p>
 <p class="banner"><strong>Confidential.</strong> This report maps where data is exposed. Do not commit, email or share it beyond the people reviewing these findings.</p>
 
 <h2>Summary</h2>
 <p>{{ s.total }} finding{{ "" if s.total == 1 else "s" }}: R1 classification leakage {{ s.by_rule.R1 }}, R2 over-privileged access {{ s.by_rule.R2 }}, R3 dormant privileged access {{ s.by_rule.R3 }}.</p>
+<p>Status: {% for st, n in s.by_status.items() if n %}{{ n }} {{ st }}{{ ", " if not loop.last }}{% endfor %}{% if not s.total %}none{% endif %}.
+Gate (fail on {{ s.gate.fail_on }}): {% if s.gate.passed %}<span class="gate-passed">passed</span>{% else %}<span class="gate-failed">failed</span>, {{ s.open }} finding{{ "" if s.open == 1 else "s" }} without a current decision{% endif %}.</p>
 <p>{{ s.note }}</p>
 
 {% if findings %}
 <table>
-  <thead><tr><th>ID</th><th>Rule</th><th>Severity</th><th>Subject</th></tr></thead>
+  <thead><tr><th>ID</th><th>Rule</th><th>Severity</th><th>Status</th><th>Subject</th></tr></thead>
   <tbody>
   {% for f in findings %}
-    <tr><td class="mono"><a href="#{{ f.id }}">{{ f.id }}</a></td><td>{{ f.rule }}</td><td><span class="sev {{ f.severity }}">{{ f.severity }}</span></td><td>{{ f.subject_text }}</td></tr>
+    <tr><td class="mono"><a href="#{{ f.id }}">{{ f.id }}</a></td><td>{{ f.rule }}</td><td><span class="sev {{ f.severity }}">{{ f.severity }}</span></td><td>{{ status_badge(f.status) }}</td><td>{{ f.subject_text }}</td></tr>
   {% endfor %}
   </tbody>
 </table>
@@ -51,7 +70,7 @@
 <h2>Findings</h2>
 {% for f in findings %}
 <details id="{{ f.id }}">
-  <summary><span class="mono">{{ f.id }}</span> <span class="sev {{ f.severity }}">{{ f.severity }}</span> {{ f.subject_text }}</summary>
+  <summary><span class="mono">{{ f.id }}</span> <span class="sev {{ f.severity }}">{{ f.severity }}</span> {{ status_badge(f.status) }} {{ f.subject_text }}</summary>
   <p>{{ f.summary }}</p>
   <dl>
   {% for key, value in f.evidence.items() %}
@@ -69,6 +88,18 @@
   {% endfor %}
   </dl>
   <p><strong>Suggested remediation:</strong> {{ f.remediation }}</p>
+  {{ decision_block(f.decision, f.status) }}
+</details>
+{% endfor %}
+{% endif %}
+
+{% if resolved %}
+<h2>Decisions on findings that no longer fire</h2>
+<p>The scan no longer produces these findings. Check that the fix is what the decision expected.</p>
+{% for r in resolved %}
+<details id="{{ r.id }}">
+  <summary><span class="mono">{{ r.id }}</span> {{ r.subject_text }}</summary>
+  {{ decision_block(r.decision, "resolved") }}
 </details>
 {% endfor %}
 {% endif %}
@@ -78,6 +109,7 @@
   <dt>Tool</dt><dd>{{ m.tool }} {{ m.tool_version }} (report schema {{ m.schema_version }})</dd>
   <dt>As of</dt><dd>{{ m.as_of }}</dd>
   <dt>Settings</dt><dd>{% for k, v in m.config.items() %}{{ k }} = {{ v }}{{ ", " if not loop.last }}{% endfor %}</dd>
+  <dt>Audit log</dt><dd>{% if m.audit_log %}{{ m.audit_log.entries }} entries, head hash <span class="mono">{{ m.audit_log.head }}</span>{% else %}none applied{% endif %}</dd>
 </dl>
 <table>
   <thead><tr><th>Input file</th><th>SHA-256 of the bytes scanned</th></tr></thead>

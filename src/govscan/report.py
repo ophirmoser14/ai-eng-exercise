@@ -16,8 +16,10 @@ from typing import Any
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
 from govscan import __version__
+from govscan.audit import AuditLog
 from govscan.models import Platform
 from govscan.rules import Finding
+from govscan.triage import FailOn, FindingStatus, Status, fingerprint, gate_passes
 
 JSON_NAME = "findings.json"
 HTML_NAME = "report.html"
@@ -28,7 +30,19 @@ EMPTY_NOTE = (
 )
 
 
-def manifest(platform: Platform) -> dict[str, Any]:
+DECISION_FIELDS = (
+    "seq",
+    "decision",
+    "reason",
+    "reviewer",
+    "os_user",
+    "recorded_at",
+    "review_by",
+    "scan_as_of",
+)
+
+
+def manifest(platform: Platform, log: AuditLog | None = None) -> dict[str, Any]:
     """Provenance for a run (principle 11): what was scanned, with which settings and tool."""
     return {
         "tool": "govscan",
@@ -38,10 +52,16 @@ def manifest(platform: Platform) -> dict[str, Any]:
         "config": {"dormancy_days": platform.config.dormancy_days},
         # Hashes of the bytes the loader actually parsed, not a second read of the files
         "inputs": dict(platform.input_sha256),
+        # The log's state when its decisions were applied: save the head to check it later
+        "audit_log": {"entries": len(log.entries), "head": log.head} if log else None,
     }
 
 
-def finding_record(finding: Finding) -> dict[str, Any]:
+def _decision(entry: dict[str, Any] | None) -> dict[str, Any] | None:
+    return {k: entry[k] for k in DECISION_FIELDS} if entry else None
+
+
+def finding_record(finding: Finding, status: FindingStatus) -> dict[str, Any]:
     return {
         "id": finding.id,
         "rule": finding.rule,
@@ -51,19 +71,39 @@ def finding_record(finding: Finding) -> dict[str, Any]:
         "summary": finding.summary,
         "evidence": finding.evidence,
         "remediation": finding.remediation,
+        "fingerprint": fingerprint(finding),
+        "status": status.status.value,
+        "decision": _decision(status.decision),
     }
 
 
-def build_report(platform: Platform, findings: list[Finding]) -> dict[str, Any]:
+def build_report(
+    platform: Platform,
+    findings: list[Finding],
+    found: dict[str, FindingStatus],
+    resolved: list[dict[str, Any]],
+    log: AuditLog | None,
+    fail_on: FailOn,
+) -> dict[str, Any]:
     counts = {rule: sum(f.rule == rule for f in findings) for rule in ("R1", "R2", "R3")}
+    by_status = {s.value: sum(st.status is s for st in found.values()) for s in Status}
     return {
-        "manifest": manifest(platform),
+        "manifest": manifest(platform, log),
         "summary": {
             "total": len(findings),
             "by_rule": counts,
+            "by_status": by_status,
+            "open": sum(st.open for st in found.values()),
+            "gate": {"fail_on": fail_on.value, "passed": gate_passes(fail_on, found)},
             "note": EMPTY_NOTE if not findings else "Each finding is a proposal for human review.",
         },
-        "findings": [finding_record(f) for f in findings],
+        "findings": [finding_record(f, found[f.id]) for f in findings],
+        # Decisions on findings that no longer fire: kept visible so a reviewer can confirm
+        # the fix, not silently dropped
+        "resolved": [
+            {"id": e["finding_id"], "subject_text": e["subject"], "decision": _decision(e)}
+            for e in resolved
+        ],
     }
 
 
@@ -81,7 +121,12 @@ def render_html(report: dict[str, Any]) -> str:
         keep_trailing_newline=True,
     )
     template = env.get_template("report.html.j2")
-    return template.render(m=report["manifest"], s=report["summary"], findings=report["findings"])
+    return template.render(
+        m=report["manifest"],
+        s=report["summary"],
+        findings=report["findings"],
+        resolved=report["resolved"],
+    )
 
 
 def _write_private(path: Path, text: str) -> None:

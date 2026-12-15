@@ -29,7 +29,18 @@ govscan scan data/sample
 pytest
 ```
 
-`data/sample/` holds a fictional retail bank: 16 datasets, 22 people and 5 roles, with planted governance issues. `data/sample/expected_findings.yaml` is the answer key the rules are tested against: every finding the scan should produce, and the look-alike cases that must not fire. `govscan scan` validates the inputs, runs rules R1–R3 and prints a table of findings: a stable ID, the rule, the severity and the subject. It also writes two reports to `out/` (change with `--out`): `findings.json` for tools and `report.html` for people, a single offline page that loads and runs nothing. Both give every finding's evidence and suggested remediation, plus a run manifest: tool version, settings, as-of date and a SHA-256 hash of each input file. The same inputs always give byte-identical reports. On the sample data it produces exactly the 16 findings in the answer key.
+`data/sample/` holds a fictional retail bank: 16 datasets, 22 people and 5 roles, with planted governance issues. `data/sample/expected_findings.yaml` is the answer key the rules are tested against: every finding the scan should produce, and the look-alike cases that must not fire. `govscan scan` validates the inputs, runs rules R1–R3 and prints a table of findings: a stable ID, the rule, the severity, the triage status and the subject. It also writes two reports to `out/` (change with `--out`): `findings.json` for tools and `report.html` for people, a single offline page that loads and runs nothing. Both give every finding's evidence and suggested remediation, plus a run manifest: tool version, settings, as-of date and a SHA-256 hash of each input file. The same inputs always give byte-identical reports. On the sample data it produces exactly the 16 findings in the answer key.
+
+To review findings, record a decision on each, then scan again with the log:
+
+```bash
+govscan triage data/sample R2-3f1bae29 --decision accept \
+  --reason "Needed until the TFN is masked upstream; owner signed off" \
+  --reviewer "Your Name" --audit-log audit.jsonl
+govscan scan data/sample --audit-log audit.jsonl
+```
+
+Accept means a real risk, acknowledged until a review-by date (default 90 days after the as-of date, at most a year; set with `--review-by`); dismiss means not a risk. Each finding then shows a status: untriaged, accepted, dismissed, needs review (its evidence changed after the decision) or expired. `govscan scan` exits 1 while any finding is untriaged, needs review or expired, so it can gate a pipeline; `--fail-on any` fails on any finding and `--fail-on none` never fails. Exit 2 means bad input; exit 3 means the audit log failed verification, which stops the scan. Reviewer names are self-asserted: govscan has no authentication. See [ADR 0005](docs/decisions/0005-triage-gate-fingerprint-expiry.md).
 
 Triage decisions are kept in an append-only audit log (JSON Lines). Each entry carries the hash of the one before it, so `govscan audit verify <log>` detects any entry that was changed, removed, inserted or reordered, and prints the head hash. A chain alone cannot show entries cut off the end, or a log rewritten from scratch. For that, keep a copy of the head hash somewhere else (a CI job, a second reviewer) and later run `govscan audit verify <log> --contains <hash>`, which fails unless that entry is still in the log. Signing entries would close the gap without a saved hash, but needs a secret key, which this offline tool does not hold.
 
