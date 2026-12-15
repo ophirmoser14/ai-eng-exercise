@@ -1,0 +1,21 @@
+principal_id,team,clearance
+p_dan,Data Engineering,RESTRICTED
+p_dina,Data Engineering,RESTRICTED
+p_mia,Marketing,CONFIDENTIAL
+p_noah,Marketing,CONFIDENTIAL
+p_eve,Executive,CONFIDENTIAL
+p_finn,Finance,CONFIDENTIAL
+p_fay,Finance,CONFIDENTIAL
+p_ravi,Risk,CONFIDENTIAL
+p_rosa,Risk,RESTRICTED
+p_otto,Risk,CONFIDENTIAL
+p_cara,Operations Contractor,PUBLIC
+p_tom,Branch Operations,INTERNAL
+p_tia,Branch Operations,INTERNAL
+p_ben,Branch Operations,INTERNAL
+p_lea,Analytics,CONFIDENTIAL
+p_sam,Analytics,CONFIDENTIAL
+p_ivy,Customer Service,CONFIDENTIAL
+p_zoe,Customer Service,CONFIDENTIAL
+p_kai,Platform Security,RESTRICTED
+p_amy,Communications,PUBLIC

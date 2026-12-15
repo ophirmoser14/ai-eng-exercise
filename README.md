@@ -18,6 +18,19 @@ Every finding carries its evidence. A reviewer accepts or dismisses each one wit
 
 In progress. See [`docs/plan.md`](docs/plan.md) for scope and progress.
 
+## How to run
+
+Requires Python 3.12 or later. No network access or API keys are needed after install.
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+govscan scan data/sample
+pytest
+```
+
+`data/sample/` holds a fictional retail bank: 15 datasets, 20 people and 5 roles, with planted governance issues. `data/sample/expected_findings.yaml` is the answer key the rules are tested against: every finding the scan should produce, and the look-alike cases that must not fire. At this stage `govscan scan` validates the inputs; the rules arrive in the next step.
+
 ## Documentation
 
 - [`docs/constitution.md`](docs/constitution.md): principles every change follows

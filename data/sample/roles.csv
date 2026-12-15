@@ -1,0 +1,12 @@
+principal_id,role
+p_dan,data_engineer
+p_dina,data_engineer
+p_mia,marketing_analyst
+p_noah,marketing_analyst
+p_finn,finance_analyst
+p_fay,finance_analyst
+p_ravi,risk_analyst
+p_rosa,risk_analyst
+p_tom,branch_ops
+p_tia,branch_ops
+p_ben,branch_ops

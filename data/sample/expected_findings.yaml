@@ -1,0 +1,194 @@
+# Answer key for the sample data: the truth the rules are measured against.
+#
+# Written before the rules (constitution principle 13). It changes only with the human's
+# approval and a recorded reason, never to make a test pass.
+#
+# The key is exhaustive: a scan of this data must produce exactly the findings listed under
+# expected_findings. Any other finding is a false positive. known_clean names cases that look
+# risky but must not fire, so the reasons are easy to read; it does not limit false positives.
+#
+# Conventions the rules must follow on this data:
+# - Severity follows ADR 0004.
+# - Dormancy window: access on a date d counts as recent when as_of - dormancy_days <= d <= as_of.
+#   With as_of 2026-12-01 and 90 days, recent means 2026-09-02 to 2026-12-01 inclusive.
+# - R1 lineage_path runs from the origin to the flagged column. The origin is the furthest-upstream
+#   column declared at the effective level; ties are broken by alphabetical order.
+# - Access events dated after as_of are ignored.
+# - R2 "caused by leakage": the principal's clearance is at or above the dataset's declared level
+#   (the highest declared label of its columns) but below its effective level.
+# - Access paths are written "direct" or "role:<name>".
+
+as_of: 2026-12-01
+
+expected_findings:
+  # --- R1 Classification leakage -------------------------------------------------------------
+  - rule: R1
+    subject: {column: mart_marketing_audience.customer_key}
+    severity: CRITICAL
+    effective: RESTRICTED
+    lineage_path: [raw_customer.tfn, clean_customer.tfn, mart_marketing_audience.customer_key]
+    why: >-
+      Built straight from clean_customer.tfn (RESTRICTED) but labelled INTERNAL. Gap of 2 levels,
+      so HIGH steps up to CRITICAL.
+  - rule: R1
+    subject: {column: report_campaign_results.customer_key}
+    severity: CRITICAL
+    effective: RESTRICTED
+    lineage_path:
+      - raw_customer.tfn
+      - clean_customer.tfn
+      - mart_marketing_audience.customer_key
+      - report_campaign_results.customer_key
+    why: >-
+      Transitive leak: clean_customer.tfn -> mart_marketing_audience.customer_key -> this column.
+      RESTRICTED labelled INTERNAL, gap of 2.
+  - rule: R1
+    subject: {column: mart_payments_daily.total_amount}
+    severity: MEDIUM
+    effective: CONFIDENTIAL
+    lineage_path: [raw_payments.amount, clean_payments.amount, mart_payments_daily.total_amount]
+    why: >-
+      Built from two sources, clean_payments.amount (CONFIDENTIAL) and clean_payments.payment_date
+      (INTERNAL), but labelled INTERNAL. Effective level is the highest source, so gap of 1. Fires
+      only if every source is considered, not just one.
+  - rule: R1
+    subject: {column: report_payments_exec.total_amount}
+    severity: HIGH
+    effective: CONFIDENTIAL
+    lineage_path:
+      - raw_payments.amount
+      - clean_payments.amount
+      - mart_payments_daily.total_amount
+      - report_payments_exec.total_amount
+    why: >-
+      Transitive leak of payment amounts (CONFIDENTIAL) through mart_payments_daily, labelled
+      PUBLIC. Gap of 2, so MEDIUM steps up to HIGH.
+
+  # --- R2 Over-privileged access -------------------------------------------------------------
+  - rule: R2
+    subject: {principal: p_mia, dataset: mart_marketing_audience}
+    severity: CRITICAL
+    access_paths: [role:marketing_analyst]
+    caused_by_leakage: true
+    why: >-
+      Cleared CONFIDENTIAL; the dataset is declared INTERNAL but effectively RESTRICTED because of
+      the TFN leak. HIGH steps up to CRITICAL because the exposure exists only through the leak.
+  - rule: R2
+    subject: {principal: p_noah, dataset: mart_marketing_audience}
+    severity: CRITICAL
+    access_paths: [role:marketing_analyst]
+    caused_by_leakage: true
+    why: Same exposure as p_mia, through the same role.
+  - rule: R2
+    subject: {principal: p_eve, dataset: report_campaign_results}
+    severity: CRITICAL
+    access_paths: [direct]
+    caused_by_leakage: true
+    why: Cleared CONFIDENTIAL; the report carries the TFN leak, so it is effectively RESTRICTED.
+  - rule: R2
+    subject: {principal: p_finn, dataset: clean_customer}
+    severity: HIGH
+    access_paths: [direct]
+    caused_by_leakage: false
+    why: Cleared CONFIDENTIAL with a direct grant to a dataset declared RESTRICTED. No leak involved.
+  - rule: R2
+    subject: {principal: p_ravi, dataset: clean_accounts}
+    severity: HIGH
+    access_paths: [direct, role:risk_analyst]
+    caused_by_leakage: false
+    why: >-
+      Cleared CONFIDENTIAL; clean_accounts is declared RESTRICTED. Access comes both directly and
+      through risk_analyst, and must appear as one finding listing both paths.
+  - rule: R2
+    subject: {principal: p_cara, dataset: mart_branch_metrics}
+    severity: LOW
+    access_paths: [direct]
+    caused_by_leakage: false
+    why: Contractor cleared PUBLIC with a direct grant to a dataset declared INTERNAL.
+
+  # --- R3 Dormant privileged access ----------------------------------------------------------
+  - rule: R3
+    subject: {principal: p_dina, dataset: raw_accounts}
+    severity: MEDIUM
+    access_paths: [role:data_engineer]
+    last_access: 2026-05-10
+    why: RESTRICTED dataset last used 2026-05-10, outside the window that starts 2026-09-02.
+  - rule: R3
+    subject: {principal: p_otto, dataset: mart_credit_risk}
+    severity: LOW
+    access_paths: [direct]
+    last_access: null
+    why: Former project member; direct grant to a CONFIDENTIAL dataset, never used.
+  - rule: R3
+    subject: {principal: p_rosa, dataset: clean_accounts}
+    severity: MEDIUM
+    access_paths: [role:risk_analyst]
+    last_access: 2026-06-01
+    why: >-
+      RESTRICTED dataset last used 2026-06-01. The 2026-12-05 event is after as_of and must be
+      ignored; counting it would hide this finding.
+
+known_clean:
+  # --- R1: derived columns that correctly carry their source's label ------------------------
+  - rule: R1
+    subject: {column: clean_customer.tfn}
+    why: RESTRICTED copied from raw_customer.tfn and labelled RESTRICTED.
+  - rule: R1
+    subject: {column: clean_accounts.account_number}
+    why: RESTRICTED copied from raw_accounts.account_number and labelled RESTRICTED.
+  - rule: R1
+    subject: {column: mart_customer_profile.customer_id}
+    why: CONFIDENTIAL from clean_customer.customer_id and labelled CONFIDENTIAL.
+  - rule: R1
+    subject: {column: mart_credit_risk.total_balance}
+    why: CONFIDENTIAL from clean_accounts.balance and labelled CONFIDENTIAL.
+  - rule: R1
+    subject: {column: report_risk_summary.avg_risk_score}
+    why: CONFIDENTIAL from mart_credit_risk.risk_score and labelled CONFIDENTIAL.
+  - rule: R1
+    subject: {column: mart_payments_daily.txn_count}
+    why: Sits next to a leaked column but comes from INTERNAL payment_id; correctly INTERNAL.
+  - rule: R1
+    subject: {column: report_risk_summary.segment}
+    why: >-
+      Labelled CONFIDENTIAL although its source, mart_customer_profile.segment, is INTERNAL.
+      Labelling above the source is allowed and must not fire.
+
+  # --- R2: access that looks risky but is within clearance ----------------------------------
+  - rule: R2
+    subject: {principal: p_eve, dataset: report_payments_exec}
+    why: >-
+      The report leaks CONFIDENTIAL amounts (R1 fires), but p_eve is cleared CONFIDENTIAL, so the
+      leak exposes nothing to her.
+  - rule: R2
+    subject: {principal: p_finn, dataset: mart_payments_daily}
+    why: Effectively CONFIDENTIAL through the leak; p_finn is cleared CONFIDENTIAL.
+  - rule: R2
+    subject: {principal: p_rosa, dataset: clean_accounts}
+    why: Same dataset as p_ravi's finding, but p_rosa is cleared RESTRICTED.
+  - rule: R2
+    subject: {principal: p_mia, dataset: mart_customer_profile}
+    why: CONFIDENTIAL dataset, cleared CONFIDENTIAL.
+  - rule: R2
+    subject: {principal: p_tom, dataset: mart_branch_metrics}
+    why: INTERNAL dataset, cleared INTERNAL. Same dataset as p_cara's finding.
+
+  # --- R3: access that is in use, or not privileged -----------------------------------------
+  - rule: R3
+    subject: {principal: p_dina, dataset: clean_customer}
+    why: Last used 2026-09-03, 89 days before as_of, just inside the window.
+  - rule: R3
+    subject: {principal: p_sam, dataset: mart_customer_profile}
+    why: Last used 2026-09-02, exactly 90 days before as_of. The window includes its first day.
+  - rule: R3
+    subject: {principal: p_zoe, dataset: mart_customer_profile}
+    why: Last used 2026-09-30, inside the window.
+  - rule: R3
+    subject: {principal: p_ben, dataset: ref_branches}
+    why: Unused for over 90 days, but the dataset is PUBLIC, so R3 does not apply.
+  - rule: R3
+    subject: {principal: p_tia, dataset: ref_branches}
+    why: Never used, but the dataset is PUBLIC.
+  - rule: R3
+    subject: {principal: p_cara, dataset: ref_branches}
+    why: Never used, but the dataset is PUBLIC.

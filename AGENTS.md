@@ -53,4 +53,10 @@ The human owns every decision. The agent's job is to make those decisions easy a
 
 ## Commands
 
-To be filled in during session 2 (install, scan, test, lint).
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"          # install with dev tools
+govscan scan data/sample         # validate and scan the sample data
+pytest                           # run the tests
+ruff check . && ruff format --check .   # lint and format check (CI runs both)
+```

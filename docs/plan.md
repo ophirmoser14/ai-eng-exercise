@@ -48,6 +48,8 @@ Classification levels, ordered: `PUBLIC < INTERNAL < CONFIDENTIAL < RESTRICTED`.
 
 Severity levels are `LOW < MEDIUM < HIGH < CRITICAL`, fixed in code (ADR 0004).
 
+R3 counts access on any date from (as-of date − dormancy window) to the as-of date, both ends included, and ignores access events dated after the as-of date.
+
 R1 gives one finding per column; R2 and R3 give one finding per principal and dataset, listing every access path. A principal's access is the union of direct grants and grants to the roles they hold; evidence always shows which path gave the access. Each finding has a stable ID derived from its rule and subject, so that triage decisions survive re-runs.
 
 ## Architecture
@@ -112,7 +114,7 @@ A fictional retail bank with about 15 datasets across customer, accounts, paymen
 Each session starts by reading `AGENTS.md` and ends with a commit that leaves the repo working.
 
 - [x] **1. Foundations:** constitution, agent guide, plan, decisions
-- [ ] **2. Skeleton and data:** package layout, models, loader with validation, synthetic data and answer key, minimal CI (lint and tests)
+- [x] **2. Skeleton and data:** package layout, models, loader with validation, synthetic data and answer key, minimal CI (lint and tests)
 - [ ] **3. Engine and rules:** lineage engine, R1–R3, answer-key tests
 - [ ] **4. Report and triage:** JSON and HTML report, triage CLI, hash-chained audit log
 - [ ] **5. Finish:** stretch items if time allows, CI security scans, threat model, `VERIFICATION.md`, README (how to run, limitations, how AI agents were used)
