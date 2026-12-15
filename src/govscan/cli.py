@@ -16,7 +16,7 @@ from govscan.audit import AuditError, AuditLog, append, require_entry, verify
 from govscan.lineage import build_lineage
 from govscan.loader import InputError, load
 from govscan.models import Platform
-from govscan.report import EMPTY_NOTE, build_report, write_reports
+from govscan.report import R4_NOT_RUN, build_report, write_reports
 from govscan.rules import Finding, run_rules
 from govscan.triage import (
     DEFAULT_REVIEW_DAYS,
@@ -66,7 +66,14 @@ def _scan(args: argparse.Namespace) -> int:
         f"Inputs valid: {len(platform.datasets)} datasets, {len(platform.columns)} columns, "
         f"{len(platform.lineage)} lineage edges, {len(platform.principals)} principals, "
         f"{len(platform.roles)} roles, {len(platform.grants)} grants, "
-        f"{len(platform.access_events)} access events; as of {platform.config.as_of}."
+        f"{len(platform.access_events)} access events"
+        + (
+            f", {sum(map(len, platform.samples.values()))} sampled values in "
+            f"{len(platform.samples)} columns"
+            if platform.samples
+            else ""
+        )
+        + f"; as of {platform.config.as_of}."
     )
 
     log: AuditLog | None = None
@@ -89,16 +96,28 @@ def _scan(args: argparse.Namespace) -> int:
     report = build_report(platform, findings, found, resolved, log, args.fail_on)
     written = write_reports(report, Path(args.out))
     summary = report["summary"]
+    coverage = summary["r4_coverage"]
     if not findings:
-        print(EMPTY_NOTE)
+        print(summary["note"])
     else:
         counts, by_status = summary["by_rule"], summary["by_status"]
         print(
-            f"{len(findings)} findings (R1 {counts['R1']}, R2 {counts['R2']}, R3 {counts['R3']}); "
+            f"{len(findings)} findings ("
+            + ", ".join(f"{rule} {'not run' if n is None else n}" for rule, n in counts.items())
+            + "); "
             + ", ".join(f"{n} {s}" for s, n in by_status.items() if n)
             + ". Each is a proposal for human review.\n"
         )
         print(_table(findings, found))
+        if not coverage["ran"]:
+            print(f"\n{R4_NOT_RUN}")
+    if coverage["too_few_samples"]:
+        print(
+            f"\nR4 could not judge {len(coverage['too_few_samples'])} column(s) with fewer than "
+            f"{coverage['min_distinct_samples']} distinct sampled values: "
+            + ", ".join(coverage["too_few_samples"])
+            + "."
+        )
     if resolved:
         print(f"\n{len(resolved)} decision(s) cover findings that no longer fire; see the report.")
     print(

@@ -21,8 +21,8 @@ def _scan_json(inputs: Path, out: Path) -> dict:
 
 def test_json_report_has_every_finding_with_evidence_and_remediation(tmp_path):
     report = _scan_json(SAMPLE, tmp_path)
-    assert report["summary"]["total"] == 16
-    assert report["summary"]["by_rule"] == {"R1": 5, "R2": 8, "R3": 3}
+    assert report["summary"]["total"] == 18
+    assert report["summary"]["by_rule"] == {"R1": 5, "R2": 8, "R3": 3, "R4": 2}
     for finding in report["findings"]:
         assert finding["evidence"], finding["id"]
         assert finding["remediation"], finding["id"]

@@ -18,16 +18,23 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from govscan import __version__
 from govscan.audit import AuditLog
 from govscan.models import Platform
-from govscan.rules import Finding
+from govscan.rules import RULE_NAMES, Finding, r4_coverage
 from govscan.triage import FailOn, FindingStatus, Status, fingerprint, gate_passes
 
 JSON_NAME = "findings.json"
 HTML_NAME = "report.html"
 SCHEMA_VERSION = 1
-EMPTY_NOTE = (
-    "No rule fired. This means none of R1-R3 found a risk in these inputs, "
-    "not that the platform is compliant."
-)
+R4_NOT_RUN = "R4 did not run: no samples.csv was supplied, so no sampled values were checked."
+
+
+def empty_note(r4_ran: bool) -> str:
+    """The message for a scan with no findings. It names only the rules that ran."""
+    rules = "R1-R4" if r4_ran else "R1-R3"
+    note = (
+        f"No rule fired. This means none of {rules} found a risk in these inputs, "
+        "not that the platform is compliant."
+    )
+    return note if r4_ran else f"{note} {R4_NOT_RUN}"
 
 
 DECISION_FIELDS = (
@@ -85,17 +92,28 @@ def build_report(
     log: AuditLog | None,
     fail_on: FailOn,
 ) -> dict[str, Any]:
-    counts = {rule: sum(f.rule == rule for f in findings) for rule in ("R1", "R2", "R3")}
+    coverage = r4_coverage(platform)
+    # A rule that did not run has no count (null), so it cannot read as "checked, nothing found"
+    counts: dict[str, int | None] = {
+        rule: sum(f.rule == rule for f in findings) for rule in RULE_NAMES
+    }
+    if not coverage["ran"]:
+        counts["R4"] = None
     by_status = {s.value: sum(st.status is s for st in found.values()) for s in Status}
     return {
         "manifest": manifest(platform, log),
         "summary": {
             "total": len(findings),
             "by_rule": counts,
+            "r4_coverage": coverage,
             "by_status": by_status,
             "open": sum(st.open for st in found.values()),
             "gate": {"fail_on": fail_on.value, "passed": gate_passes(fail_on, found)},
-            "note": EMPTY_NOTE if not findings else "Each finding is a proposal for human review.",
+            "note": (
+                empty_note(coverage["ran"])
+                if not findings
+                else "Each finding is a proposal for human review."
+            ),
         },
         "findings": [finding_record(f, found[f.id]) for f in findings],
         # Decisions on findings that no longer fire: kept visible so a reviewer can confirm
@@ -126,6 +144,7 @@ def render_html(report: dict[str, Any]) -> str:
         s=report["summary"],
         findings=report["findings"],
         resolved=report["resolved"],
+        rule_names=RULE_NAMES,
     )
 
 

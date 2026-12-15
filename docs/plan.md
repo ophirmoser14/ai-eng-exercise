@@ -16,7 +16,7 @@ Data platforms label data by sensitivity and control who can read it, but the tw
 
 **Stretch, in order**
 
-1. R4 Unlabelled sensitive data: deterministic detectors on sampled values (patterns plus checksums such as Luhn and the TFN check digit)
+1. R4 Sensitive content under a lower label: deterministic detectors on sampled values (patterns plus checksums: Luhn and the TFN check digit), ADR 0006. Built.
 2. Optional AI label suggester behind an interface, off by default, offline stub, confirmed by a detector or a human (ADR 0003)
 
 **Out of scope:** live connectors to real platforms, a web UI, authentication, automatic remediation, row-level or attribute-based access policies, nested roles (roles granted to roles).
@@ -33,6 +33,7 @@ Classification levels, ordered: `PUBLIC < INTERNAL < CONFIDENTIAL < RESTRICTED`.
 | `roles.csv` | principal id, role (membership; one level only) |
 | `grants.csv` | grantee type (`principal` or `role`), grantee, dataset, granted date |
 | `access_log.csv` | principal id, dataset, access date |
+| `samples.csv` | optional: dataset, column, sampled value, for R4 only (at most 100 per column; synthetic in the sample data) |
 | `scan.yaml` | as-of date, dormancy window (default 90 days) |
 | `expected_findings.yaml` | answer key: planted issues and known-clean cases (sample data only) |
 
@@ -45,6 +46,7 @@ Classification levels, ordered: `PUBLIC < INTERNAL < CONFIDENTIAL < RESTRICTED`.
 | R1 | a column's effective classification is above its declared label | the column, its declared and effective labels, the lineage path to the highest-classified source | by the effective level; raised one step when the gap is 2+ levels |
 | R2 | a principal with access (directly or through a role) has clearance below the dataset's effective classification | principal, clearance, access path (direct or via role), dataset's declared and effective levels, whether the exposure exists only because of an R1 leak, and the IDs of the R1 findings that raise the dataset above the principal's clearance | by the effective level; raised one step when caused by leakage |
 | R3 | a principal's access (direct or through a role) to a CONFIDENTIAL or RESTRICTED dataset has no use within the dormancy window before the as-of date | principal, access path, last access (or none), window | by the dataset's effective level |
+| R4 | a detector (TFN, payment card) matches at least half of a column's distinct sampled values (minimum 3), and implies a level above the column's effective classification (ADR 0006) | the column, its declared, effective and implied levels, each detector with matched and sampled counts; never a value | by the implied level; raised one step when the gap is 2+ levels |
 
 Severity levels are `LOW < MEDIUM < HIGH < CRITICAL`, fixed in code (ADR 0004).
 
@@ -52,7 +54,7 @@ R3 counts access on any date from (as-of date − dormancy window) to the as-of 
 
 R1's lineage path runs from the origin to the flagged column. The origin is the furthest-upstream column declared at the effective level: the one with the smallest depth, where depth is the most lineage hops from any column with no sources (so a shortcut edge does not make a column count as further upstream). Ties go to the alphabetically first column. Where several routes lead from the origin, the shortest is shown; among equally short routes, the one whose columns, read back from the flagged column, come first alphabetically.
 
-R1 gives one finding per column; R2 and R3 give one finding per principal and dataset, listing every access path. A principal's access is the union of direct grants and grants to the roles they hold; evidence always shows which path gave the access. Each finding has a stable ID derived from its rule and subject, so that triage decisions survive re-runs.
+R1 and R4 give one finding per column; R2 and R3 give one finding per principal and dataset, listing every access path. A principal's access is the union of direct grants and grants to the roles they hold; evidence always shows which path gave the access. Each finding has a stable ID derived from its rule and subject, so that triage decisions survive re-runs.
 
 ## Triage and the gate
 
@@ -71,6 +73,7 @@ src/govscan/
   models.py      typed records and the classification enum
   loader.py      reads and validates inputs; fails loudly
   lineage.py     graph, cycle check, effective classification
+  detectors.py   pattern-plus-checksum detectors for sampled values (R4)
   rules/         one module per rule, a shared Finding type
   report.py      JSON and HTML output
   triage.py      decisions, evidence fingerprints, statuses, the gate
@@ -90,7 +93,7 @@ These implement the data and security principles in the constitution.
 | --- | --- |
 | `yaml.safe_load` only; CSVs parsed as data, never evaluated | `loader.py` |
 | Jinja autoescape always on in the HTML report | `report.py` |
-| No data values in evidence; any sampled value masked | rules, `report.py` |
+| No data values in evidence: R4 reports counts, never a sampled value, not even masked (ADR 0006); sampled values are left out of the platform's printed form | rules, `detectors.py`, `models.py` |
 | Run manifest: tool version, config, SHA-256 of each input, as-of date | `report.py` |
 | Hash-chained audit log, reviewer identity on every entry, `audit verify` command | `audit.py`, `cli.py` |
 | Generated reports and audit logs excluded by `.gitignore` | repo root |

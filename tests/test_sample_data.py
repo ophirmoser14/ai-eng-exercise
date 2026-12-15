@@ -24,7 +24,7 @@ def key():
 
 
 def test_sample_data_is_valid_and_of_the_planned_size(platform):
-    assert len(platform.datasets) == 16
+    assert len(platform.datasets) == 17
     assert len(platform.principals) == 22
     assert len(platform.roles) == 5
 
@@ -36,7 +36,7 @@ def test_answer_key_as_of_matches_scan_config(platform, key):
 
 def test_answer_key_covers_every_rule_and_uses_valid_severities(key):
     _, expected, _ = key
-    assert Counter(e.rule for e in expected) == {"R1": 5, "R2": 8, "R3": 3}
+    assert Counter(e.rule for e in expected) == {"R1": 5, "R2": 8, "R3": 3, "R4": 2}
     for e in expected:
         assert e.severity in Severity.__members__, e
 
@@ -53,9 +53,12 @@ def test_no_subject_is_listed_twice_or_both_expected_and_clean(key):
 def test_every_subject_exists_in_the_sample_data(platform, key):
     _, expected, clean = key
     for item in [*expected, *clean]:
-        if item.rule == "R1":
+        if item.rule in ("R1", "R4"):
             dataset, column = item.subject[0].split(".")
             assert ColumnRef(dataset, column) in platform.columns, item
+            if item.rule == "R4":
+                # An R4 case means nothing unless the column has sampled values to judge
+                assert platform.samples.get(ColumnRef(dataset, column)), item
         else:
             principal, dataset = item.subject
             assert principal in platform.principals, item
@@ -65,7 +68,7 @@ def test_every_subject_exists_in_the_sample_data(platform, key):
 def test_every_access_path_in_the_key_exists(platform, key):
     _, expected, _ = key
     for e in expected:
-        if e.rule == "R1":
+        if e.rule in ("R1", "R4"):
             continue
         principal, dataset = e.subject
         for path in e.details["access_paths"]:

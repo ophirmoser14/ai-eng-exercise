@@ -1,0 +1,36 @@
+dataset,column,value
+clean_customer,tfn,116295044
+clean_customer,tfn,816 500 803
+clean_customer,tfn,593655326
+clean_customer,tfn,126-897-982
+mart_marketing_audience,customer_key,556004636
+mart_marketing_audience,customer_key,349612925
+mart_marketing_audience,customer_key,272313084
+raw_support_tickets,notes,Customer read out TFN 416 410 544 to confirm identity
+raw_support_tickets,notes,"Asked to update postal address, no ID given"
+raw_support_tickets,notes,TFN 667952237 quoted on call re: tax statement
+raw_support_tickets,notes,Caller gave tax file number 933-186-753
+raw_support_tickets,notes,Complaint about branch wait times
+raw_support_tickets,notes,Verified with TFN 116 295 044 before reset
+raw_support_tickets,ticket_id,TCK-000184
+raw_support_tickets,ticket_id,TCK-000185
+raw_support_tickets,ticket_id,TCK-000186
+raw_payments,card_ref,4111111111111111
+raw_payments,card_ref,5555 5555 5555 4444
+raw_payments,card_ref,4012888888881881
+raw_payments,card_ref,378282246310005
+raw_payments,payment_id,131825482
+raw_payments,payment_id,909799360
+raw_payments,payment_id,891203764
+raw_payments,payment_id,472213785
+raw_payments,payment_id,583840067
+clean_payments,payment_id,763234985
+clean_payments,payment_id,545322560
+clean_payments,payment_id,793418395
+clean_payments,payment_id,211589783
+clean_payments,payment_id,880260071
+clean_payments,payment_id,334060104
+clean_payments,payment_id,510511214
+clean_payments,payment_id,816500803
+clean_payments,payment_id,131825482
+clean_payments,payment_id,909799360

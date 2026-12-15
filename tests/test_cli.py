@@ -17,7 +17,7 @@ def test_scan_fails_with_exit_code_2_on_invalid_inputs(inputs, capsys):
 def test_scan_prints_a_findings_table_with_ids_and_subjects(inputs, capsys):
     assert main(["scan", str(inputs), "--out", str(inputs / "out")]) == 1
     out = capsys.readouterr().out
-    assert "2 findings (R1 1, R2 1, R3 0); 2 untriaged" in out
+    assert "2 findings (R1 1, R2 1, R3 0, R4 not run); 2 untriaged" in out
     assert "mart_customer.tfn_hash" in out
     assert "p_bob on mart_customer" in out
 

@@ -38,7 +38,13 @@ HEADERS: dict[str, tuple[str, ...]] = {
     "roles.csv": ("principal_id", "role"),
     "grants.csv": ("grantee_type", "grantee", "dataset", "granted_date"),
     "access_log.csv": ("principal_id", "dataset", "access_date"),
+    "samples.csv": ("dataset", "column", "value"),
 }
+# Inputs that may be absent; every other file in HEADERS is required
+OPTIONAL = {"samples.csv"}
+# Sampling stays minimal (principle 8, ADR 0006)
+MAX_SAMPLES_PER_COLUMN = 100
+MAX_SAMPLE_LENGTH = 1000
 CONFIG_FILE = "scan.yaml"
 CONFIG_KEYS = {"as_of", "dormancy_days"}
 
@@ -102,7 +108,8 @@ def _rows(directory: Path, name: str, errors: _Errors) -> Iterator[tuple[str, di
     """Yield (location, row) for each data row, after checking the file and its header."""
     path = directory / name
     if not path.is_file():
-        errors.add(name, "file not found")
+        if name not in OPTIONAL:
+            errors.add(name, "file not found")
         return
     try:
         # utf-8-sig drops the byte-order mark that Excel adds when saving CSV files
@@ -232,6 +239,15 @@ def load(directory: str | Path) -> Platform:
             _date(row["access_date"], "access_date"),
         )
 
+    def sample(row: dict[str, str]) -> tuple[ColumnRef, str]:
+        ref = ColumnRef(
+            _identifier(row["dataset"], "dataset"), _identifier(row["column"], "column")
+        )
+        if len(row["value"]) > MAX_SAMPLE_LENGTH:
+            # The value itself is never echoed into an error message
+            raise ValueError(f"value for {ref} is longer than {MAX_SAMPLE_LENGTH} characters")
+        return ref, row["value"]
+
     columns: dict[ColumnRef, CatalogueColumn] = {}
     for where, col in _parse_rows(directory, "catalogue.csv", column, errors):
         if col.ref in columns:
@@ -293,6 +309,15 @@ def load(directory: str | Path) -> Platform:
             errors.add(where, f"dataset {a.dataset} is not in catalogue.csv")
         events.append(a)
 
+    samples: dict[ColumnRef, list[str]] = {}
+    for where, (ref, value) in _parse_rows(directory, "samples.csv", sample, errors):
+        if ref not in columns:
+            errors.add(where, f"column {ref} is not in catalogue.csv")
+        values = samples.setdefault(ref, [])
+        values.append(value)
+        if len(values) == MAX_SAMPLES_PER_COLUMN + 1:
+            errors.add(where, f"more than {MAX_SAMPLES_PER_COLUMN} sampled values for {ref}")
+
     if not columns and not any(e.startswith("catalogue.csv") for e in errors.items):
         errors.add("catalogue.csv", "contains no columns")
 
@@ -308,4 +333,5 @@ def load(directory: str | Path) -> Platform:
         grants=tuple(sorted(grants)),
         access_events=tuple(sorted(events)),
         input_sha256=dict(sorted(errors.hashes.items())),
+        samples={ref: tuple(values) for ref, values in sorted(samples.items())},
     )

@@ -52,7 +52,12 @@
 <p class="banner"><strong>Confidential.</strong> This report maps where data is exposed. Do not commit, email or share it beyond the people reviewing these findings.</p>
 
 <h2>Summary</h2>
-<p>{{ s.total }} finding{{ "" if s.total == 1 else "s" }}: R1 classification leakage {{ s.by_rule.R1 }}, R2 over-privileged access {{ s.by_rule.R2 }}, R3 dormant privileged access {{ s.by_rule.R3 }}.</p>
+<p>{{ s.total }} finding{{ "" if s.total == 1 else "s" }}: {% for rule, n in s.by_rule.items() %}{{ rule }} {{ rule_names[rule] }} {{ "not run" if n is none else n }}{{ ", " if not loop.last }}{% endfor %}.</p>
+{%- set c = s.r4_coverage %}
+<p>{% if not c.ran %}R4 did not run: no samples.csv was supplied, so no sampled values were checked.
+{%- else %}R4 judged {{ c.columns_judged }} sampled column{{ "" if c.columns_judged == 1 else "s" }}.
+{%- if c.too_few_samples %} It could not judge {{ c.too_few_samples | length }} with fewer than {{ c.min_distinct_samples }} distinct sampled values: <span class="mono">{{ c.too_few_samples | join(", ") }}</span>.{% endif %}
+{%- endif %}</p>
 <p>Status: {% for st, n in s.by_status.items() if n %}{{ n }} {{ st }}{{ ", " if not loop.last }}{% endfor %}{% if not s.total %}none{% endif %}.
 Gate (fail on {{ s.gate.fail_on }}): {% if s.gate.passed %}<span class="gate-passed">passed</span>{% else %}<span class="gate-failed">failed</span>, {{ s.open }} finding{{ "" if s.open == 1 else "s" }} without a current decision{% endif %}.</p>
 <p>{{ s.note }}</p>

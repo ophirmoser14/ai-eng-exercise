@@ -17,12 +17,19 @@
 # - R2 "caused by leakage": the principal's clearance is at or above the dataset's declared level
 #   (the highest declared label of its columns) but below its effective level.
 # - Access paths are written "direct" or "role:<name>".
+# - R4 (ADR 0006): a detector matches a column when it has at least 3 non-empty sampled values and
+#   at least half contain a match. R4 fires when the implied level is above the column's effective
+#   level. Values are counted once each, so repeats add no evidence. detections are written
+#   "<detector>: <matched> of <sampled> distinct sampled values".
 #
 # Change log (each change approved by the human, with its reason):
 # - 2026-12-15: added mart_collections, p_luca and p_jade (R1 and two R2 findings, one clean R1
 #   case). The key had no leaked dataset exposed to someone cleared below its declared level, so
 #   it could not tell a correct caused_by_leakage flag from one set on any leak. The two R2 cases
 #   share a dataset and differ only in that flag. Additions only; no existing entry changed.
+# - 2026-12-15: added R4 (ADR 0006) with samples.csv, raw_payments.card_ref and
+#   raw_support_tickets: two R4 findings and five clean R4 cases, counting distinct values. The key had no sampled values,
+#   so it could not measure a content-based rule. Additions only; no existing entry changed.
 
 as_of: 2026-12-01
 
@@ -162,6 +169,25 @@ expected_findings:
       RESTRICTED dataset last used 2026-06-01. The 2026-12-05 event is after as_of and must be
       ignored; counting it would hide this finding.
 
+  # --- R4 Sensitive content under a lower label ----------------------------------------------
+  - rule: R4
+    subject: {column: raw_support_tickets.notes}
+    severity: CRITICAL
+    implied: RESTRICTED
+    detections: ["tfn: 4 of 6 distinct sampled values"]
+    why: >-
+      Free-text notes labelled INTERNAL, with TFNs typed in by staff and no lineage to show it.
+      Four of six notes hold a valid TFN, written with spaces, hyphens or none. Gap of 2, so HIGH
+      steps up to CRITICAL.
+  - rule: R4
+    subject: {column: raw_payments.card_ref}
+    severity: HIGH
+    implied: RESTRICTED
+    detections: ["card: 4 of 4 distinct sampled values"]
+    why: >-
+      Full card numbers (Luhn-valid, 15 and 16 digits) in a column labelled CONFIDENTIAL. Gap of
+      1, so HIGH with no step-up.
+
 known_clean:
   # --- R1: derived columns that correctly carry their source's label ------------------------
   - rule: R1
@@ -231,3 +257,23 @@ known_clean:
   - rule: R3
     subject: {principal: p_cara, dataset: ref_branches}
     why: Never used, but the dataset is PUBLIC.
+
+  # --- R4: sampled values that must not fire ------------------------------------------------
+  - rule: R4
+    subject: {column: clean_customer.tfn}
+    why: Holds valid TFNs and is labelled RESTRICTED, so the label is right.
+  - rule: R4
+    subject: {column: mart_marketing_audience.customer_key}
+    why: >-
+      Holds valid TFNs and is declared INTERNAL, but lineage already makes it effectively
+      RESTRICTED and R1 reports it. R4 compares with the effective level, so it does not repeat it.
+  - rule: R4
+    subject: {column: raw_payments.payment_id}
+    why: 9-digit IDs that look like TFNs but all fail the check digit.
+  - rule: R4
+    subject: {column: clean_payments.payment_id}
+    why: >-
+      One of ten 9-digit IDs passes the TFN check by chance, below the threshold of half.
+  - rule: R4
+    subject: {column: raw_support_tickets.ticket_id}
+    why: Ticket references with too few digits to be a TFN or card number.

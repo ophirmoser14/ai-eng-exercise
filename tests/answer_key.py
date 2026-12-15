@@ -12,11 +12,17 @@ import yaml
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "data" / "sample"
 ANSWER_KEY = SAMPLE_DIR / "expected_findings.yaml"
 
-SUBJECT_FIELDS = {"R1": ("column",), "R2": ("principal", "dataset"), "R3": ("principal", "dataset")}
+SUBJECT_FIELDS = {
+    "R1": ("column",),
+    "R4": ("column",),
+    "R2": ("principal", "dataset"),
+    "R3": ("principal", "dataset"),
+}
 EXTRA_FIELDS = {
     "R1": {"effective", "lineage_path"},
     "R2": {"access_paths", "caused_by_leakage"},
     "R3": {"access_paths", "last_access"},
+    "R4": {"implied", "detections"},
 }
 
 

@@ -18,7 +18,7 @@ from govscan.loader import load
 from govscan.rules import Finding, run_rules
 from tests.answer_key import SAMPLE_DIR, load_answer_key
 
-RULES = ("R1", "R2", "R3")
+RULES = ("R1", "R2", "R3", "R4")
 
 
 @pytest.fixture(scope="module")

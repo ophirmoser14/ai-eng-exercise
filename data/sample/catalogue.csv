@@ -22,6 +22,7 @@ raw_payments,payment_id,INTERNAL,payments-data
 raw_payments,account_id,CONFIDENTIAL,payments-data
 raw_payments,amount,CONFIDENTIAL,payments-data
 raw_payments,payment_date,INTERNAL,payments-data
+raw_payments,card_ref,CONFIDENTIAL,payments-data
 clean_payments,payment_id,INTERNAL,payments-data
 clean_payments,account_id,CONFIDENTIAL,payments-data
 clean_payments,amount,CONFIDENTIAL,payments-data
@@ -48,3 +49,5 @@ mart_branch_metrics,region,PUBLIC,operations
 mart_branch_metrics,visit_count,INTERNAL,operations
 mart_collections,account_ref,CONFIDENTIAL,collections
 mart_collections,balance,CONFIDENTIAL,collections
+raw_support_tickets,ticket_id,INTERNAL,customer-service
+raw_support_tickets,notes,INTERNAL,customer-service

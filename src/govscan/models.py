@@ -113,6 +113,9 @@ class Platform:
     # SHA-256 of the exact bytes the loader parsed, by file name, for the run manifest
     # (provenance, not content, so two platforms with the same records still compare equal)
     input_sha256: dict[str, str] = field(default_factory=dict, compare=False)
+    # Sampled values per column for R4 (ADR 0006). Data values, not metadata: they stay inside
+    # the process and are left out of the printed form so they never reach a log or traceback.
+    samples: dict[ColumnRef, tuple[str, ...]] = field(default_factory=dict, repr=False)
     datasets: frozenset[str] = field(init=False)
     roles: frozenset[str] = field(init=False)
 
