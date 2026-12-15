@@ -31,9 +31,9 @@ Classification levels, ordered: `PUBLIC < INTERNAL < CONFIDENTIAL < RESTRICTED`.
 | `lineage.csv` | source dataset.column → target dataset.column |
 | `principals.csv` | principal id, team, clearance level |
 | `roles.csv` | principal id, role (membership; one level only) |
-| `grants.csv` | grantee (principal or role), dataset, granted date |
+| `grants.csv` | grantee type (`principal` or `role`), grantee, dataset, granted date |
 | `access_log.csv` | principal id, dataset, access date |
-| `scan.yaml` | as-of date, dormancy window (default 90 days), severity thresholds |
+| `scan.yaml` | as-of date, dormancy window (default 90 days) |
 | `expected_findings.yaml` | answer key: planted issues and known-clean cases (sample data only) |
 
 **Effective classification** of a column is the maximum of its declared label and the effective classification of every upstream column, computed in topological order over the lineage graph. A cycle is an input error. A dataset's effective classification is the maximum over its columns.
@@ -42,11 +42,13 @@ Classification levels, ordered: `PUBLIC < INTERNAL < CONFIDENTIAL < RESTRICTED`.
 
 | ID | Fires when | Evidence | Severity |
 | --- | --- | --- | --- |
-| R1 | a column's effective classification is above its declared label | the column, its declared and effective labels, the lineage path to the highest-classified source | by size of the gap and the effective level |
+| R1 | a column's effective classification is above its declared label | the column, its declared and effective labels, the lineage path to the highest-classified source | by the effective level; raised one step when the gap is 2+ levels |
 | R2 | a principal with access (directly or through a role) has clearance below the dataset's effective classification | principal, clearance, access path (direct or via role), dataset's declared and effective levels, and whether the exposure exists only because of an R1 leak | by the effective level; raised one step when caused by leakage |
 | R3 | a principal's access (direct or through a role) to a CONFIDENTIAL or RESTRICTED dataset has no use within the dormancy window before the as-of date | principal, access path, last access (or none), window | by the dataset's effective level |
 
-A principal's access is the union of direct grants and grants to the roles they hold; evidence always shows which path gave the access. Each finding has a stable ID derived from its rule and subject, so that triage decisions survive re-runs.
+Severity levels are `LOW < MEDIUM < HIGH < CRITICAL`, fixed in code (ADR 0004).
+
+R1 gives one finding per column; R2 and R3 give one finding per principal and dataset, listing every access path. A principal's access is the union of direct grants and grants to the roles they hold; evidence always shows which path gave the access. Each finding has a stable ID derived from its rule and subject, so that triage decisions survive re-runs.
 
 ## Architecture
 

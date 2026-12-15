@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Generated outputs are Confidential (constitution principle 9): never commit them
+out/
+reports/
+*.report.json
+*.report.html
+audit*.jsonl
