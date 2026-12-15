@@ -6,12 +6,32 @@ import argparse
 import sys
 
 from govscan import __version__
+from govscan.lineage import build_lineage
 from govscan.loader import InputError, load
+from govscan.rules import Finding, run_rules
+
+EMPTY_NOTE = (
+    "No rule fired. This means none of R1-R3 found a risk in these inputs, "
+    "not that the platform is compliant."
+)
+
+
+def _table(findings: list[Finding]) -> str:
+    rows = [("ID", "RULE", "SEVERITY", "SUBJECT")]
+    rows += [(f.id, f.rule, f.severity.name, f.subject_text) for f in findings]
+    widths = [max(len(row[i]) for row in rows) for i in range(3)]
+    return "\n".join(
+        "  ".join(cell.ljust(width) for cell, width in zip(row[:3], widths, strict=True))
+        + "  "
+        + row[3]
+        for row in rows
+    )
 
 
 def _scan(args: argparse.Namespace) -> int:
     try:
         platform = load(args.inputs)
+        lineage = build_lineage(platform)
     except InputError as exc:
         print(f"govscan: {exc}", file=sys.stderr)
         return 2
@@ -21,7 +41,16 @@ def _scan(args: argparse.Namespace) -> int:
         f"{len(platform.roles)} roles, {len(platform.grants)} grants, "
         f"{len(platform.access_events)} access events; as of {platform.config.as_of}."
     )
-    print("Rules are not implemented yet; no findings produced.")
+    findings = run_rules(platform, lineage)
+    if not findings:
+        print(EMPTY_NOTE)
+        return 0
+    counts = {rule: sum(f.rule == rule for f in findings) for rule in ("R1", "R2", "R3")}
+    print(
+        f"{len(findings)} findings (R1 {counts['R1']}, R2 {counts['R2']}, R3 {counts['R3']}). "
+        "Each is a proposal for human review.\n"
+    )
+    print(_table(findings))
     return 0
 
 

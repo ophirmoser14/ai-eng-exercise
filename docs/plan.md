@@ -43,12 +43,12 @@ Classification levels, ordered: `PUBLIC < INTERNAL < CONFIDENTIAL < RESTRICTED`.
 | ID | Fires when | Evidence | Severity |
 | --- | --- | --- | --- |
 | R1 | a column's effective classification is above its declared label | the column, its declared and effective labels, the lineage path to the highest-classified source | by the effective level; raised one step when the gap is 2+ levels |
-| R2 | a principal with access (directly or through a role) has clearance below the dataset's effective classification | principal, clearance, access path (direct or via role), dataset's declared and effective levels, and whether the exposure exists only because of an R1 leak | by the effective level; raised one step when caused by leakage |
+| R2 | a principal with access (directly or through a role) has clearance below the dataset's effective classification | principal, clearance, access path (direct or via role), dataset's declared and effective levels, whether the exposure exists only because of an R1 leak, and the IDs of the R1 findings that raise the dataset above the principal's clearance | by the effective level; raised one step when caused by leakage |
 | R3 | a principal's access (direct or through a role) to a CONFIDENTIAL or RESTRICTED dataset has no use within the dormancy window before the as-of date | principal, access path, last access (or none), window | by the dataset's effective level |
 
 Severity levels are `LOW < MEDIUM < HIGH < CRITICAL`, fixed in code (ADR 0004).
 
-R3 counts access on any date from (as-of date − dormancy window) to the as-of date, both ends included, and ignores access events dated after the as-of date.
+R3 counts access on any date from (as-of date − dormancy window) to the as-of date, both ends included, and ignores access events dated after the as-of date. All rules likewise ignore grants dated after the as-of date, so a scan describes the platform as it stood on that date.
 
 R1's lineage path runs from the origin to the flagged column. The origin is the furthest-upstream column declared at the effective level: the one with the smallest depth, where depth is the most lineage hops from any column with no sources (so a shortcut edge does not make a column count as further upstream). Ties go to the alphabetically first column. Where several routes lead from the origin, the shortest is shown; among equally short routes, the one whose columns, read back from the flagged column, come first alphabetically.
 
@@ -117,7 +117,7 @@ Each session starts by reading `AGENTS.md` and ends with a commit that leaves th
 
 - [x] **1. Foundations:** constitution, agent guide, plan, decisions
 - [x] **2. Skeleton and data:** package layout, models, loader with validation, synthetic data and answer key, minimal CI (lint and tests)
-- [ ] **3. Engine and rules:** lineage engine, R1–R3, answer-key tests
+- [x] **3. Engine and rules:** lineage engine, R1–R3, answer-key tests
 - [ ] **4. Report and triage:** JSON and HTML report, triage CLI, hash-chained audit log
 - [ ] **5. Finish:** stretch items if time allows, CI security scans, threat model, `VERIFICATION.md`, README (how to run, limitations, how AI agents were used)
 
