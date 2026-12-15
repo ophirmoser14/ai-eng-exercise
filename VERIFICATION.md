@@ -17,7 +17,7 @@ How each requirement is shown to work. Evidence is a test (`file::test`, under `
 | Inputs validated; every error listed; exit 2 | `test_loader::test_every_error_is_reported_together`, `test_loader::test_invalid_rows_are_rejected`, `test_cli::test_scan_fails_with_exit_code_2_on_invalid_inputs` |
 | JSON and HTML reports with evidence, remediation and a run manifest (version, settings, input hashes) | `test_report::test_json_report_has_every_finding_with_evidence_and_remediation`, `test_report::test_manifest_records_version_config_as_of_and_input_hashes`, `test_report::test_manifest_hashes_the_bytes_that_were_parsed_not_a_later_read` |
 | Audit log: any edit, deletion, insertion or reordering detected; a saved head hash detects truncation or rewriting | `tests/test_audit.py`, including `test_audit::test_edit_with_recomputed_hash_is_caught_by_the_next_entry` and `test_audit::test_contains_fails_when_the_log_is_rewritten_from_scratch` |
-| Triage and the gate: changed evidence reopens a decision, decisions lapse, exit codes, a broken log stops the scan | `tests/test_triage.py`, including `test_triage::test_changed_evidence_reopens_a_decision_as_needs_review`, `test_triage::test_decision_lapses_after_its_review_by_date_against_the_as_of_date`, `test_triage::test_broken_log_stops_the_scan_with_exit_3_and_writes_no_report` |
+| Triage and the gate: changed evidence reopens a decision, decisions lapse, exit codes, a broken log stops the scan | `tests/test_triage.py`, including `test_triage::test_changed_evidence_reopens_a_decision_as_needs_review`, `test_triage::test_decision_lapses_after_its_review_by_date_against_the_as_of_date`, `test_triage::test_dormant_access_decision_survives_a_later_as_of_date`, `test_triage::test_broken_log_stops_the_scan_with_exit_3_and_writes_no_report` |
 | Label suggester: off by default, output validated, never gated, scored against the key | `tests/test_suggester.py`, including `test_suggester::test_suggestions_change_neither_findings_nor_the_gate` and `test_suggester::test_stub_is_scored_against_the_answer_key` |
 | Works offline: no code or test reaches the network | Every test runs with name lookups and outbound connections blocked (`no_network` in `tests/conftest.py`); `tests/test_offline.py` shows the guard blocks lookups, connections and HTTP requests |
 | Supply chain: hash-locked install, dependency audit, secret scan | CI jobs `test`, `dependency-audit`, `secret-scan` (ADR 0008) |
@@ -56,6 +56,10 @@ A test suite that passes proves little unless it fails when the code is wrong. D
 | Supply chain (session 5) | A known-vulnerable Jinja pin; a planted fake token in a throwaway copy; `pyproject.toml` and the lock out of step; a version below the range | pip-audit, gitleaks and `pip check` each exited 1 |
 | Repository (session 5) | The audit-log rule removed from `.gitignore` | `test_repo_hygiene::test_reports_and_audit_logs_are_ignored_by_git` |
 | Offline (session 5) | The network guard switched off; a name lookup planted in the loader | `tests/test_offline.py` (3 of 4 failed); with the planted lookup, 119 tests failed or errored |
+
+## Found after the build
+
+A review of the finished repository found one bug the suite missed: an accepted R3 (dormant access) decision showed as `needs review` on any scan with a later as-of date, because R3's evidence holds the as-of date and window start and the decision fingerprint hashed all evidence. In a daily pipeline the gate could never pass once an R3 finding existed. The expiry test used only an R1 finding, so nothing moved the as-of date under an R3 decision. Fixed by leaving those run-context fields out of the fingerprint (ADR 0005); `test_triage::test_dormant_access_decision_survives_a_later_as_of_date` fails without the fix.
 
 ## Reproduce it
 

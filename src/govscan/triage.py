@@ -47,13 +47,23 @@ class TriageError(Exception):
     """A decision could not be recorded as given."""
 
 
+# Evidence fields that describe the scan rather than the finding (R3's as-of date and the start
+# of its dormancy window). They change on every run with a later as-of date, so including them
+# would reopen every R3 decision the next day.
+RUN_CONTEXT = frozenset({"as_of", "window_start"})
+
+
 def fingerprint(finding: Finding) -> str:
-    """Hash of what the reviewer saw: rule, subject, severity and evidence (not the wording)."""
+    """Hash of what the reviewer saw: rule, subject, severity and evidence (not the wording).
+
+    Run-context fields are left out, so a decision lapses only when the finding's own evidence
+    changes or its review-by date passes, not because the scan was run on a later date.
+    """
     body = {
         "rule": finding.rule,
         "subject": list(finding.subject),
         "severity": finding.severity.name,
-        "evidence": finding.evidence,
+        "evidence": {k: v for k, v in finding.evidence.items() if k not in RUN_CONTEXT},
     }
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

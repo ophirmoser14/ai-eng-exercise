@@ -96,6 +96,20 @@ def test_decision_lapses_after_its_review_by_date_against_the_as_of_date(inputs,
     assert _status(_scan(inputs, log)[1], r1) == "expired"
 
 
+def test_dormant_access_decision_survives_a_later_as_of_date(inputs, log):
+    # p_alice gets access to mart_customer and never uses it: an R3 finding whose evidence
+    # includes the as-of date and window start, which move on every later scan
+    append(inputs, "grants.csv", "principal,p_alice,mart_customer,2025-06-01")
+    r3 = _ids(inputs)["R3"]
+    _triage(inputs, log, r3, "accept")
+    (inputs / "scan.yaml").write_text("as_of: 2026-12-02\ndormancy_days: 90\n", encoding="utf-8")
+    assert _ids(inputs)["R3"] == r3
+    assert _status(_scan(inputs, log)[1], r3) == "accepted"
+    # Its own evidence changing still reopens it: a second path through the role
+    append(inputs, "roles.csv", "p_alice,marketing_analyst")
+    assert _status(_scan(inputs, log)[1], r3) == "needs review"
+
+
 def test_latest_decision_wins_and_earlier_ones_stay_in_the_log(inputs, log):
     r1 = _ids(inputs)["R1"]
     _triage(inputs, log, r1, "dismiss")
