@@ -11,5 +11,7 @@ dist/
 out/
 reports/
 *.report.json
+findings.json
+report.html
 *.report.html
 audit*.jsonl

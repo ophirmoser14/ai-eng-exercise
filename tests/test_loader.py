@@ -139,3 +139,9 @@ def test_invalid_config_is_rejected(inputs, content, expected):
     (inputs / "scan.yaml").write_text(content)
     errors = errors_for(inputs)
     assert any(e.startswith("scan.yaml") and expected in e for e in errors), errors
+
+
+def test_csv_that_is_not_utf8_is_reported_not_crashed(inputs):
+    (inputs / "principals.csv").write_bytes(b"principal_id,team,clearance\np_\xff,Ops,INTERNAL\n")
+    with pytest.raises(InputError, match="principals.csv: not valid UTF-8"):
+        load(inputs)

@@ -1,0 +1,93 @@
+import hashlib
+import json
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from govscan.cli import main
+from govscan.loader import CONFIG_FILE, HEADERS, load
+
+SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample"
+
+
+def _scan_json(inputs: Path, out: Path) -> dict:
+    assert main(["scan", str(inputs), "--out", str(out)]) == 0
+    return json.loads((out / "findings.json").read_text(encoding="utf-8"))
+
+
+def test_json_report_has_every_finding_with_evidence_and_remediation(tmp_path):
+    report = _scan_json(SAMPLE, tmp_path)
+    assert report["summary"]["total"] == 16
+    assert report["summary"]["by_rule"] == {"R1": 5, "R2": 8, "R3": 3}
+    for finding in report["findings"]:
+        assert finding["evidence"], finding["id"]
+        assert finding["remediation"], finding["id"]
+        assert finding["id"].startswith(finding["rule"] + "-")
+
+
+def test_manifest_records_version_config_as_of_and_input_hashes(tmp_path):
+    manifest = _scan_json(SAMPLE, tmp_path)["manifest"]
+    assert manifest["tool_version"]
+    assert manifest["as_of"] == "2026-12-01"
+    assert manifest["config"] == {"dormancy_days": 90}
+    assert set(manifest["inputs"]) == {CONFIG_FILE, *HEADERS}
+    for name, digest in manifest["inputs"].items():
+        assert digest == hashlib.sha256((SAMPLE / name).read_bytes()).hexdigest()
+
+
+def test_manifest_hash_changes_when_an_input_changes(inputs, tmp_path):
+    before = _scan_json(inputs, tmp_path / "a")["manifest"]["inputs"]
+    with (inputs / "access_log.csv").open("a", encoding="utf-8") as handle:
+        handle.write("p_bob,mart_customer,2026-11-01\n")
+    after = _scan_json(inputs, tmp_path / "b")["manifest"]["inputs"]
+    changed = {name for name in before if before[name] != after[name]}
+    assert changed == {"access_log.csv"}
+
+
+def test_report_holds_no_absolute_paths_or_wall_clock_time(tmp_path):
+    _scan_json(SAMPLE, tmp_path)
+    text = (tmp_path / "findings.json").read_text(encoding="utf-8")
+    assert str(SAMPLE) not in text
+    assert str(tmp_path) not in text
+
+
+def test_manifest_hashes_the_bytes_that_were_parsed_not_a_later_read(inputs):
+    platform = load(inputs)
+    parsed = platform.input_sha256["access_log.csv"]
+    # Change the file after loading: the platform must still describe what was scanned
+    (inputs / "access_log.csv").write_text("changed later\n", encoding="utf-8")
+    assert platform.input_sha256["access_log.csv"] == parsed
+    assert parsed != hashlib.sha256(b"changed later\n").hexdigest()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+def test_report_is_readable_by_its_owner_only_even_when_overwriting(inputs, tmp_path):
+    out = tmp_path / "r"
+    out.mkdir()
+    (out / "findings.json").write_text("old", encoding="utf-8")
+    (out / "findings.json").chmod(0o644)
+    _scan_json(inputs, out)
+    assert stat.S_IMODE((out / "findings.json").stat().st_mode) == 0o600
+
+
+def test_json_is_byte_identical_across_processes_and_hash_seeds(tmp_path):
+    outputs = []
+    for seed in ("0", "1", "42", "1234"):
+        out = tmp_path / seed
+        env = {**os.environ, "PYTHONHASHSEED": seed}
+        command = [sys.executable, "-m", "govscan.cli", "scan", str(SAMPLE), "--out", str(out)]
+        # Fixed command (this interpreter, our own CLI, temp paths): no external input.
+        subprocess.run(command, env=env, capture_output=True, check=True)  # noqa: S603
+        outputs.append((out / "findings.json").read_bytes())
+    assert len(set(outputs)) == 1
+
+
+def test_scan_says_where_the_report_went_and_that_it_is_confidential(inputs, tmp_path, capsys):
+    main(["scan", str(inputs), "--out", str(tmp_path / "r")])
+    out = capsys.readouterr().out
+    assert str(tmp_path / "r" / "findings.json") in out
+    assert "Confidential" in out

@@ -7,6 +7,8 @@ Inputs are untrusted (constitution principle 10): CSVs are parsed as plain data,
 from __future__ import annotations
 
 import csv
+import hashlib
+import io
 import re
 from collections.abc import Callable, Iterator
 from datetime import date, datetime
@@ -55,6 +57,14 @@ class InputError(Exception):
 class _Errors:
     def __init__(self) -> None:
         self.items: list[str] = []
+        # SHA-256 of the exact bytes parsed, per file, so the run manifest describes what was
+        # scanned rather than whatever is on disk when the report is written (principle 11)
+        self.hashes: dict[str, str] = {}
+
+    def read(self, path: Path) -> bytes:
+        data = path.read_bytes()
+        self.hashes[path.name] = hashlib.sha256(data).hexdigest()
+        return data
 
     def add(self, where: str, message: str) -> None:
         self.items.append(f"{where}: {message}")
@@ -94,8 +104,13 @@ def _rows(directory: Path, name: str, errors: _Errors) -> Iterator[tuple[str, di
     if not path.is_file():
         errors.add(name, "file not found")
         return
-    # utf-8-sig drops the byte-order mark that Excel adds when saving CSV files
-    with path.open(encoding="utf-8-sig", newline="") as handle:
+    try:
+        # utf-8-sig drops the byte-order mark that Excel adds when saving CSV files
+        text = errors.read(path).decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        errors.add(name, f"not valid UTF-8: {exc}")
+        return
+    with io.StringIO(text, newline="") as handle:
         reader = csv.reader(handle, strict=True)
         try:
             header = next(reader, None)
@@ -130,7 +145,7 @@ def _load_config(directory: Path, errors: _Errors) -> ScanConfig | None:
         errors.add(CONFIG_FILE, "file not found")
         return None
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = yaml.safe_load(errors.read(path).decode("utf-8"))
     except (yaml.YAMLError, ValueError) as exc:
         # PyYAML raises ValueError for impossible dates such as 2026-13-01
         errors.add(CONFIG_FILE, f"invalid YAML: {exc}")
@@ -292,4 +307,5 @@ def load(directory: str | Path) -> Platform:
         memberships=tuple(sorted(memberships)),
         grants=tuple(sorted(grants)),
         access_events=tuple(sorted(events)),
+        input_sha256=dict(sorted(errors.hashes.items())),
     )

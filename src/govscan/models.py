@@ -110,6 +110,9 @@ class Platform:
     memberships: tuple[RoleMembership, ...]
     grants: tuple[Grant, ...]
     access_events: tuple[AccessEvent, ...]
+    # SHA-256 of the exact bytes the loader parsed, by file name, for the run manifest
+    # (provenance, not content, so two platforms with the same records still compare equal)
+    input_sha256: dict[str, str] = field(default_factory=dict, compare=False)
     datasets: frozenset[str] = field(init=False)
     roles: frozenset[str] = field(init=False)
 

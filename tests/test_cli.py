@@ -3,18 +3,18 @@ from tests.conftest import append
 
 
 def test_scan_reports_valid_inputs(inputs, capsys):
-    assert main(["scan", str(inputs)]) == 0
+    assert main(["scan", str(inputs), "--out", str(inputs / "out")]) == 0
     assert "Inputs valid: 2 datasets, 3 columns" in capsys.readouterr().out
 
 
 def test_scan_fails_with_exit_code_2_on_invalid_inputs(inputs, capsys):
     append(inputs, "catalogue.csv", "raw_customer,dob,SECRET,customer-data")
-    assert main(["scan", str(inputs)]) == 2
+    assert main(["scan", str(inputs), "--out", str(inputs / "out")]) == 2
     assert "unknown classification 'SECRET'" in capsys.readouterr().err
 
 
 def test_scan_prints_a_findings_table_with_ids_and_subjects(inputs, capsys):
-    assert main(["scan", str(inputs)]) == 0
+    assert main(["scan", str(inputs), "--out", str(inputs / "out")]) == 0
     out = capsys.readouterr().out
     assert "2 findings (R1 1, R2 1, R3 0)" in out
     assert "mart_customer.tfn_hash" in out
@@ -34,5 +34,5 @@ def test_scan_with_no_findings_says_that_is_not_compliance(inputs, capsys):
         "p_bob,Marketing,RESTRICTED\n",
         encoding="utf-8",
     )
-    assert main(["scan", str(inputs)]) == 0
+    assert main(["scan", str(inputs), "--out", str(inputs / "out")]) == 0
     assert "not that the platform is compliant" in capsys.readouterr().out

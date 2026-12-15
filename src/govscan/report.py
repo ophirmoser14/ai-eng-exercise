@@ -1,0 +1,84 @@
+"""Findings reports: a JSON report for machines and (later) an HTML report for people.
+
+Reports are deterministic: the same inputs give byte-identical output. They never include the
+wall-clock time or absolute paths, only the as-of date and file names. A report is a map of where
+data is exposed, so it is Confidential (constitution principle 9): it is written outside the
+repository by default and holds names and labels, never data values.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from govscan import __version__
+from govscan.models import Platform
+from govscan.rules import Finding
+
+JSON_NAME = "findings.json"
+SCHEMA_VERSION = 1
+EMPTY_NOTE = (
+    "No rule fired. This means none of R1-R3 found a risk in these inputs, "
+    "not that the platform is compliant."
+)
+
+
+def manifest(platform: Platform) -> dict[str, Any]:
+    """Provenance for a run (principle 11): what was scanned, with which settings and tool."""
+    return {
+        "tool": "govscan",
+        "tool_version": __version__,
+        "schema_version": SCHEMA_VERSION,
+        "as_of": platform.config.as_of.isoformat(),
+        "config": {"dormancy_days": platform.config.dormancy_days},
+        # Hashes of the bytes the loader actually parsed, not a second read of the files
+        "inputs": dict(platform.input_sha256),
+    }
+
+
+def finding_record(finding: Finding) -> dict[str, Any]:
+    return {
+        "id": finding.id,
+        "rule": finding.rule,
+        "severity": finding.severity.name,
+        "subject": list(finding.subject),
+        "subject_text": finding.subject_text,
+        "summary": finding.summary,
+        "evidence": finding.evidence,
+        "remediation": finding.remediation,
+    }
+
+
+def build_report(platform: Platform, findings: list[Finding]) -> dict[str, Any]:
+    counts = {rule: sum(f.rule == rule for f in findings) for rule in ("R1", "R2", "R3")}
+    return {
+        "manifest": manifest(platform),
+        "summary": {
+            "total": len(findings),
+            "by_rule": counts,
+            "note": EMPTY_NOTE if not findings else "Each finding is a proposal for human review.",
+        },
+        "findings": [finding_record(f) for f in findings],
+    }
+
+
+def render_json(report: dict[str, Any]) -> str:
+    return json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+
+
+def _write_private(path: Path, text: str) -> None:
+    """Write a file readable and writable by its owner only, since reports are Confidential."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    # O_CREAT's mode applies only to new files; an existing report keeps its old mode otherwise
+    os.chmod(path, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def write_reports(report: dict[str, Any], out: Path) -> list[Path]:
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / JSON_NAME
+    _write_private(path, render_json(report))
+    return [path]

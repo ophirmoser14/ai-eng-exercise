@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from govscan import __version__
 from govscan.lineage import build_lineage
 from govscan.loader import InputError, load
+from govscan.report import EMPTY_NOTE, build_report, write_reports
 from govscan.rules import Finding, run_rules
 
-EMPTY_NOTE = (
-    "No rule fired. This means none of R1-R3 found a risk in these inputs, "
-    "not that the platform is compliant."
-)
+DEFAULT_OUT = "out"
 
 
 def _table(findings: list[Finding]) -> str:
@@ -42,15 +41,22 @@ def _scan(args: argparse.Namespace) -> int:
         f"{len(platform.access_events)} access events; as of {platform.config.as_of}."
     )
     findings = run_rules(platform, lineage)
+    report = build_report(platform, findings)
+    written = write_reports(report, Path(args.out))
     if not findings:
         print(EMPTY_NOTE)
-        return 0
-    counts = {rule: sum(f.rule == rule for f in findings) for rule in ("R1", "R2", "R3")}
+    else:
+        counts = report["summary"]["by_rule"]
+        print(
+            f"{len(findings)} findings (R1 {counts['R1']}, R2 {counts['R2']}, R3 {counts['R3']}). "
+            "Each is a proposal for human review.\n"
+        )
+        print(_table(findings))
     print(
-        f"{len(findings)} findings (R1 {counts['R1']}, R2 {counts['R2']}, R3 {counts['R3']}). "
-        "Each is a proposal for human review.\n"
+        "\nReport written to "
+        + ", ".join(str(p) for p in written)
+        + ". Reports are Confidential: do not commit or share them."
     )
-    print(_table(findings))
     return 0
 
 
@@ -60,6 +66,11 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     scan = commands.add_parser("scan", help="validate inputs and scan for governance risks")
     scan.add_argument("inputs", help="directory containing the input files")
+    scan.add_argument(
+        "--out",
+        default=DEFAULT_OUT,
+        help=f"directory for the reports (default: {DEFAULT_OUT}/, which git ignores)",
+    )
     scan.set_defaults(handler=_scan)
     args = parser.parse_args(argv)
     return args.handler(args)
