@@ -50,6 +50,8 @@ Severity levels are `LOW < MEDIUM < HIGH < CRITICAL`, fixed in code (ADR 0004).
 
 R3 counts access on any date from (as-of date − dormancy window) to the as-of date, both ends included, and ignores access events dated after the as-of date.
 
+R1's lineage path runs from the origin to the flagged column. The origin is the furthest-upstream column declared at the effective level: the one with the smallest depth, where depth is the most lineage hops from any column with no sources (so a shortcut edge does not make a column count as further upstream). Ties go to the alphabetically first column. Where several routes lead from the origin, the shortest is shown; among equally short routes, the one whose columns, read back from the flagged column, come first alphabetically.
+
 R1 gives one finding per column; R2 and R3 give one finding per principal and dataset, listing every access path. A principal's access is the union of direct grants and grants to the roles they hold; evidence always shows which path gave the access. Each finding has a stable ID derived from its rule and subject, so that triage decisions survive re-runs.
 
 ## Architecture
