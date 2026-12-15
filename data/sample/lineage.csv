@@ -27,3 +27,5 @@ mart_customer_profile,segment,report_risk_summary,segment
 mart_credit_risk,risk_score,report_risk_summary,avg_risk_score
 ref_branches,branch_id,mart_branch_metrics,branch_id
 ref_branches,region,mart_branch_metrics,region
+clean_accounts,account_number,mart_collections,account_ref
+clean_accounts,balance,mart_collections,balance

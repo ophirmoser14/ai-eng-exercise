@@ -29,7 +29,7 @@ govscan scan data/sample
 pytest
 ```
 
-`data/sample/` holds a fictional retail bank: 15 datasets, 20 people and 5 roles, with planted governance issues. `data/sample/expected_findings.yaml` is the answer key the rules are tested against: every finding the scan should produce, and the look-alike cases that must not fire. At this stage `govscan scan` validates the inputs; the rules arrive in the next step.
+`data/sample/` holds a fictional retail bank: 16 datasets, 22 people and 5 roles, with planted governance issues. `data/sample/expected_findings.yaml` is the answer key the rules are tested against: every finding the scan should produce, and the look-alike cases that must not fire. At this stage `govscan scan` validates the inputs; the rules arrive in the next step.
 
 ## Documentation
 

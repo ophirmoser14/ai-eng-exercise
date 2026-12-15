@@ -46,3 +46,5 @@ ref_branches,region,PUBLIC,operations
 mart_branch_metrics,branch_id,PUBLIC,operations
 mart_branch_metrics,region,PUBLIC,operations
 mart_branch_metrics,visit_count,INTERNAL,operations
+mart_collections,account_ref,CONFIDENTIAL,collections
+mart_collections,balance,CONFIDENTIAL,collections

@@ -24,8 +24,8 @@ def key():
 
 
 def test_sample_data_is_valid_and_of_the_planned_size(platform):
-    assert len(platform.datasets) == 15
-    assert len(platform.principals) == 20
+    assert len(platform.datasets) == 16
+    assert len(platform.principals) == 22
     assert len(platform.roles) == 5
 
 
@@ -36,7 +36,7 @@ def test_answer_key_as_of_matches_scan_config(platform, key):
 
 def test_answer_key_covers_every_rule_and_uses_valid_severities(key):
     _, expected, _ = key
-    assert Counter(e.rule for e in expected) == {"R1": 4, "R2": 6, "R3": 3}
+    assert Counter(e.rule for e in expected) == {"R1": 5, "R2": 8, "R3": 3}
     for e in expected:
         assert e.severity in Severity.__members__, e
 

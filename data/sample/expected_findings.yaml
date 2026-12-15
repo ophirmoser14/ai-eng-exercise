@@ -17,6 +17,12 @@
 # - R2 "caused by leakage": the principal's clearance is at or above the dataset's declared level
 #   (the highest declared label of its columns) but below its effective level.
 # - Access paths are written "direct" or "role:<name>".
+#
+# Change log (each change approved by the human, with its reason):
+# - 2026-12-15: added mart_collections, p_luca and p_jade (R1 and two R2 findings, one clean R1
+#   case). The key had no leaked dataset exposed to someone cleared below its declared level, so
+#   it could not tell a correct caused_by_leakage flag from one set on any leak. The two R2 cases
+#   share a dataset and differ only in that flag. Additions only; no existing entry changed.
 
 as_of: 2026-12-01
 
@@ -63,6 +69,17 @@ expected_findings:
     why: >-
       Transitive leak of payment amounts (CONFIDENTIAL) through mart_payments_daily, labelled
       PUBLIC. Gap of 2, so MEDIUM steps up to HIGH.
+  - rule: R1
+    subject: {column: mart_collections.account_ref}
+    severity: HIGH
+    effective: RESTRICTED
+    lineage_path:
+      - raw_accounts.account_number
+      - clean_accounts.account_number
+      - mart_collections.account_ref
+    why: >-
+      Built from clean_accounts.account_number (RESTRICTED) but labelled CONFIDENTIAL. Gap of 1,
+      so HIGH with no step-up.
 
   # --- R2 Over-privileged access -------------------------------------------------------------
   - rule: R2
@@ -105,6 +122,23 @@ expected_findings:
     access_paths: [direct]
     caused_by_leakage: false
     why: Contractor cleared PUBLIC with a direct grant to a dataset declared INTERNAL.
+  - rule: R2
+    subject: {principal: p_luca, dataset: mart_collections}
+    severity: HIGH
+    access_paths: [direct]
+    caused_by_leakage: false
+    why: >-
+      Cleared INTERNAL; mart_collections is declared CONFIDENTIAL, so this access is
+      over-privileged even without the account-number leak. Not stepped up.
+  - rule: R2
+    subject: {principal: p_jade, dataset: mart_collections}
+    severity: CRITICAL
+    access_paths: [direct]
+    caused_by_leakage: true
+    why: >-
+      Cleared CONFIDENTIAL, which covers the declared label; the exposure exists only because the
+      leak makes the dataset effectively RESTRICTED. HIGH steps up to CRITICAL. Same dataset as
+      p_luca's finding, opposite caused_by_leakage.
 
   # --- R3 Dormant privileged access ----------------------------------------------------------
   - rule: R3
@@ -153,6 +187,11 @@ known_clean:
     why: >-
       Labelled CONFIDENTIAL although its source, mart_customer_profile.segment, is INTERNAL.
       Labelling above the source is allowed and must not fire.
+  - rule: R1
+    subject: {column: mart_collections.balance}
+    why: >-
+      CONFIDENTIAL from clean_accounts.balance and labelled CONFIDENTIAL, next to the leaked
+      account_ref in the same dataset.
 
   # --- R2: access that looks risky but is within clearance ----------------------------------
   - rule: R2

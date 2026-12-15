@@ -30,3 +30,5 @@ principal,p_ivy,mart_customer_profile,2025-03-03
 principal,p_zoe,mart_customer_profile,2025-03-03
 principal,p_kai,raw_customer,2024-06-30
 principal,p_amy,ref_branches,2025-05-05
+principal,p_luca,mart_collections,2025-07-01
+principal,p_jade,mart_collections,2025-07-01
